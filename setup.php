@@ -84,7 +84,7 @@ function plugin_init_refactorytools(): void
     // exibe as `options` de um item (elas só alimentam o breadcrumb), então
     // sem este hook a tela de configuração ficaria sem caminho de acesso a
     // partir do menu.
-    $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['refactorytools'] = 'front/config.form.php';
+    $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['refactorytools'] = 'front/config.form.php?section=general';
 
     // Quem chega na URL antiga (/front/planning.php) por favorito ou link
     // também precisa cair na tela nova — o hook de menu sozinho não cobre isso.
