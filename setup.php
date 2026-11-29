@@ -30,6 +30,7 @@ use GlpiPlugin\Refactorytools\EventNoteItem;
 use GlpiPlugin\Refactorytools\Menu;
 use GlpiPlugin\Refactorytools\NativeRedirect;
 use GlpiPlugin\Refactorytools\NotificationTargetEventNoteItem;
+use GlpiPlugin\Refactorytools\PluginConfig;
 use GlpiPlugin\Refactorytools\ProfileRights;
 use GlpiPlugin\Refactorytools\ReservationMenu;
 use GlpiPlugin\Refactorytools\Share;
@@ -64,6 +65,7 @@ function plugin_init_refactorytools(): void
     // (a matriz nativa) é cacheada e não tem ponto de extensão para plugins —
     // uma aba própria é o caminho usado pelo próprio core.
     Plugin::registerClass(ProfileRights::class, ['addtabon' => Profile::class]);
+    Plugin::registerClass(PluginConfig::class, ['addtabon' => Config::class]);
     Plugin::registerClass(Share::class);
     Plugin::registerClass(EntityConfig::class, ['addtabon' => Entity::class]);
 
@@ -84,7 +86,7 @@ function plugin_init_refactorytools(): void
     // exibe as `options` de um item (elas só alimentam o breadcrumb), então
     // sem este hook a tela de configuração ficaria sem caminho de acesso a
     // partir do menu.
-    $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['refactorytools'] = 'front/config.form.php?section=general';
+    $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['refactorytools'] = 'front/config.form.php';
 
     // Quem chega na URL antiga (/front/planning.php) por favorito ou link
     // também precisa cair na tela nova — o hook de menu sozinho não cobre isso.

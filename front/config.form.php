@@ -81,7 +81,6 @@ if (isset($_POST['update'])) {
 
 $section = match($_GET['section'] ?? '') {
     'reservations' => 'reservations',
-    'general'      => 'general',
     default        => '',
 };
 
@@ -96,7 +95,6 @@ Html::header(
 TemplateRenderer::getInstance()->display('@refactorytools/config.html.twig', [
     'section'       => $section,
     'settings'      => Settings::getAll(),
-    'feature_flags' => Settings::getFeatureFlags(),
     'level_labels'  => Share::getLevelLabels(),
     'mode_labels'   => Settings::getModeLabels(),
     'types'         => EventProvider::getAvailableTypesForAdmin(),

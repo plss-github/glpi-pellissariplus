@@ -1,0 +1,57 @@
+{#
+ # RefactoryTools — aba em Configurar > Configuração geral.
+ # Cards estilo Advanced Forms: ícone + título + descrição + toggle.
+ #}
+
+<div class="card">
+    <form method="post" action="{{ root_doc }}/plugins/refactorytools/front/plugin_config.form.php">
+        <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="_features_defined" value="1">
+
+        <div class="card-header">
+            <h3 class="card-title d-flex align-items-center gap-2">
+                <i class="ti ti-calendar-week"></i>
+                {{ __('Pellissari RefactoryTools plugin configuration', 'refactorytools') }}
+            </h3>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-3">
+                {% for key, card in features %}
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="card h-100 border {{ settings[key] == '1' ? 'border-primary' : '' }}"
+                             style="cursor:pointer"
+                             onclick="this.querySelector('input[type=checkbox]').click(); this.classList.toggle('border-primary');">
+                            <div class="card-body d-flex gap-3 align-items-start">
+                                <div class="flex-shrink-0 text-muted" style="font-size:2rem">
+                                    <i class="{{ card.icon }}"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <strong>{{ card.title }}</strong>
+                                        <div class="form-check form-switch ms-2 mb-0" onclick="event.stopPropagation()">
+                                            <input class="form-check-input"
+                                                   type="checkbox"
+                                                   name="{{ key }}"
+                                                   value="1"
+                                                   id="{{ key }}"
+                                                   {{ settings[key] == '1' ? 'checked' : '' }}
+                                                   onchange="this.closest('.card').classList.toggle('border-primary', this.checked)">
+                                        </div>
+                                    </div>
+                                    <p class="text-muted mt-1 mb-0 small">{{ card.description }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card-footer text-end">
+            <button type="submit" name="update_features" value="1" class="btn btn-primary">
+                {{ __('Save', 'refactorytools') }}
+            </button>
+        </div>
+    </form>
+</div>

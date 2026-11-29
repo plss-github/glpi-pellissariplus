@@ -3,7 +3,8 @@
 /**
  * RefactoryTools
  * -----------------------------------------------------------------------------
- * Configuração do plugin por entidade, com herança do pai.
+ * Feature flags por entidade, com herança do pai.
+ * NULL = herdar do pai (ou do global se raiz).
  */
 
 namespace GlpiPlugin\Refactorytools;
@@ -60,21 +61,21 @@ class EntityConfig extends CommonGLPI
 
         $current       = self::loadForEntity($entities_id);
         $parent_values = self::resolveParentValues($entities_id);
+        $features      = Settings::getFeatureFlags();
 
         TemplateRenderer::getInstance()->display('@refactorytools/entity_config.html.twig', [
             'entities_id'   => $entities_id,
             'current'       => $current,
             'parent_values' => $parent_values,
-            'level_labels'  => Share::getLevelLabels(),
-            'mode_labels'   => Settings::getModeLabels(),
+            'features'      => $features,
             'csrf'          => Session::getNewCSRFToken(),
         ]);
     }
 
     /**
-     * Carrega a linha de config desta entidade (apenas esta, sem herança).
+     * Carrega os flags desta entidade (sem herança). NULL = herdar.
      *
-     * @return array<string, string|null>  chave => valor ou null (herdar)
+     * @return array<string, string|null>
      */
     public static function loadForEntity(int $entities_id): array
     {
@@ -95,8 +96,8 @@ class EntityConfig extends CommonGLPI
         }
 
         $result = [];
-        foreach (Settings::getEntityKeys() as $key) {
-            $result[$key] = isset($row[$key]) && $row[$key] !== '' && $row[$key] !== null
+        foreach (array_keys(Settings::getFeatureFlags()) as $key) {
+            $result[$key] = ($row[$key] !== null && $row[$key] !== '')
                 ? (string) $row[$key]
                 : null;
         }
@@ -104,7 +105,7 @@ class EntityConfig extends CommonGLPI
     }
 
     /**
-     * Resolve o valor herdado do pai para cada chave (sem contar esta entidade).
+     * Valor herdado do pai para cada feature (sem contar esta entidade).
      *
      * @return array<string, string>
      */
@@ -119,7 +120,7 @@ class EntityConfig extends CommonGLPI
     }
 
     /**
-     * Resolve o valor efetivo (com herança) para uma entidade.
+     * Valor efetivo (com herança completa) para cada feature.
      *
      * @return array<string, string>
      */
@@ -127,7 +128,7 @@ class EntityConfig extends CommonGLPI
     {
         global $DB;
 
-        $keys    = Settings::getEntityKeys();
+        $keys    = array_keys(Settings::getFeatureFlags());
         $result  = [];
         $visited = [];
 
@@ -147,18 +148,14 @@ class EntityConfig extends CommonGLPI
 
                 if ($row) {
                     foreach ($keys as $key) {
-                        if (!isset($result[$key]) && isset($row[$key]) && $row[$key] !== '' && $row[$key] !== null) {
+                        if (!isset($result[$key]) && $row[$key] !== null && $row[$key] !== '') {
                             $result[$key] = (string) $row[$key];
                         }
                     }
                 }
             }
 
-            if (count($result) >= count($keys)) {
-                break;
-            }
-
-            if ($current_id === 0) {
+            if (count($result) >= count($keys) || $current_id === 0) {
                 break;
             }
 
@@ -172,7 +169,7 @@ class EntityConfig extends CommonGLPI
         $global = self::getGlobalDefaults();
         foreach ($keys as $key) {
             if (!isset($result[$key])) {
-                $result[$key] = $global[$key] ?? '';
+                $result[$key] = $global[$key] ?? '1';
             }
         }
 
@@ -186,12 +183,15 @@ class EntityConfig extends CommonGLPI
     {
         $all    = Settings::getAll();
         $result = [];
-        foreach (Settings::getEntityKeys() as $key) {
-            $result[$key] = $all[$key] ?? '';
+        foreach (array_keys(Settings::getFeatureFlags()) as $key) {
+            $result[$key] = $all[$key] ?? '1';
         }
         return $result;
     }
 
+    /**
+     * Valor efetivo de uma única feature para uma entidade.
+     */
     public static function getForEntity(string $key, int $entities_id): string
     {
         $values = self::resolveEffectiveValues($entities_id);
@@ -209,16 +209,14 @@ class EntityConfig extends CommonGLPI
             return;
         }
 
-        $keys = Settings::getEntityKeys();
+        $keys = array_keys(Settings::getFeatureFlags());
         $row  = ['entities_id' => $entities_id];
 
         foreach ($keys as $key) {
             if (isset($input["_inherit_{$key}"]) && $input["_inherit_{$key}"] === '1') {
                 $row[$key] = null;
-                continue;
-            }
-            if (array_key_exists($key, $input)) {
-                $row[$key] = (string) $input[$key];
+            } elseif (isset($input[$key])) {
+                $row[$key] = '1';
             } elseif (isset($input["_defined_{$key}"])) {
                 $row[$key] = '0';
             } else {
@@ -252,16 +250,13 @@ class EntityConfig extends CommonGLPI
             $DB->doQuery("CREATE TABLE `$table` (
                 `id` int {$sign} NOT NULL AUTO_INCREMENT,
                 `entities_id` int {$sign} NOT NULL,
-                `team_recursive` tinyint(1) NULL DEFAULT NULL,
-                `team_level` varchar(20) COLLATE {$collation} NULL DEFAULT NULL,
-                `group_level` varchar(20) COLLATE {$collation} NULL DEFAULT NULL,
-                `default_share_level` varchar(20) COLLATE {$collation} NULL DEFAULT NULL,
-                `allow_self_request` tinyint(1) NULL DEFAULT NULL,
-                `auto_load_team` tinyint(1) NULL DEFAULT NULL,
-                `default_mode` varchar(20) COLLATE {$collation} NULL DEFAULT NULL,
-                `technician_panel_enabled` tinyint(1) NULL DEFAULT NULL,
-                `reservation_allow_edit_all` tinyint(1) NULL DEFAULT NULL,
-                `reservation_history_visible_to_all` tinyint(1) NULL DEFAULT NULL,
+                `feature_planning` tinyint(1) NULL DEFAULT NULL,
+                `feature_reservations` tinyint(1) NULL DEFAULT NULL,
+                `feature_shares` tinyint(1) NULL DEFAULT NULL,
+                `feature_team_view` tinyint(1) NULL DEFAULT NULL,
+                `feature_kanban` tinyint(1) NULL DEFAULT NULL,
+                `feature_reservation_history` tinyint(1) NULL DEFAULT NULL,
+                `feature_reservation_report` tinyint(1) NULL DEFAULT NULL,
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `entities_id` (`entities_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC");

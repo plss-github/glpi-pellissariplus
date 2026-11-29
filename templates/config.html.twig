@@ -18,12 +18,6 @@
 
         <ul class="nav nav-tabs px-3 pt-2">
             <li class="nav-item">
-                <a class="nav-link {{ section == 'general' ? 'active' : '' }}"
-                   href="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=general">
-                    {{ __('General', 'refactorytools') }}
-                </a>
-            </li>
-            <li class="nav-item">
                 <a class="nav-link {{ section == '' ? 'active' : '' }}"
                    href="{{ root_doc }}/plugins/refactorytools/front/config.form.php">
                     {{ __('Planning', 'refactorytools') }}
@@ -41,25 +35,7 @@
 
         <div class="card-body">
 
-            {% if section == 'general' %}
-            <h4 class="mb-2">{{ __('Plugin features', 'refactorytools') }}</h4>
-            <div class="form-hint mb-3">
-                {{ __('Disable a feature to hide it from all users. Disabled features also remove their corresponding options from the profile rights tab.', 'refactorytools') }}
-            </div>
-
-            {% for key, label in feature_flags %}
-            <div class="mb-2">
-                <label class="form-check form-switch">
-                    <input type="hidden" name="{{ key }}" value="0">
-                    <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
-                           {{ settings[key] == '1' ? 'checked' : '' }}>
-                    <span class="form-check-label">{{ label }}</span>
-                </label>
-            </div>
-            {% endfor %}
-            {% endif %}
-
-            {% if section != 'reservations' and section != 'general' %}
+            {% if section != 'reservations' %}
             <h4 class="mb-2">{{ __('Team', 'refactorytools') }}</h4>
 
             <div class="mb-3">
@@ -173,7 +149,7 @@
             </div>
             {% endif %}
 
-            {% if section != 'reservations' and section != 'general' %}
+            {% if section != 'reservations' %}
             <hr>
 
             <h4 class="mb-2">{{ __('Screen', 'refactorytools') }}</h4>
