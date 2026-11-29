@@ -6,6 +6,7 @@
  * Rotinas de instalação e desinstalação.
  */
 
+use GlpiPlugin\Refactorytools\EntityConfig;
 use GlpiPlugin\Refactorytools\EventNoteItem;
 use GlpiPlugin\Refactorytools\NotificationTargetEventNoteItem;
 use GlpiPlugin\Refactorytools\EventNotes;
@@ -49,6 +50,7 @@ function plugin_refactorytools_install(): bool
     MeetingGuest::install($migration);
     ReservationHistory::install($migration);
     ReservationBehalf::install($migration);
+    EntityConfig::install($migration);
 
     $migration->executeMigration();
 
@@ -342,6 +344,7 @@ function plugin_refactorytools_uninstall(): bool
     MeetingGuest::uninstall();
     ReservationHistory::uninstall();
     ReservationBehalf::uninstall();
+    EntityConfig::uninstall();
 
     ProfileRight::deleteProfileRights([Right::NAME]);
 

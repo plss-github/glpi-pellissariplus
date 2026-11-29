@@ -53,7 +53,7 @@ class ProfileRights extends CommonGLPI
         $item->displayRightsChoiceMatrix(
             [
                 [
-                    'rights' => Right::getAll(),
+                    'rights' => Right::getFilteredForFeatures(),
                     'label'  => __('Planning (Pellissari RefactoryTools)', 'refactorytools'),
                     'field'  => Right::NAME,
                 ],

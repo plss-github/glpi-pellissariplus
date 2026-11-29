@@ -1,0 +1,322 @@
+{#
+ # RefactoryTools — configuração por entidade.
+ #
+ # Para cada chave, o admin pode definir um valor específico para esta entidade
+ # ou marcar "herdar do pai" (null na tabela), que usa o valor do ancestral mais
+ # próximo, ou o global se nenhum ancestral tiver um valor.
+ #}
+
+<div class="card">
+    <form method="post" action="">
+        <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="_refactorytools_entity_update" value="1">
+
+        <div class="card-header">
+            <h3 class="card-title">{{ __('Pellissari RefactoryTools', 'refactorytools') }}</h3>
+        </div>
+
+        <div class="card-body">
+
+            <p class="form-hint mb-3">
+                {{ __('Settings defined here override the global configuration only for this entity and its children. Leave "Inherit" checked to use the parent entity value (or the global default when no parent defines it).', 'refactorytools') }}
+            </p>
+
+            {# team_recursive #}
+            {% set key = 'team_recursive' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <input type="hidden" name="_defined_{{ key }}" value="1">
+                        <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
+                               {{ not inherited and current[key] == '1' ? 'checked' : '' }}
+                               {{ inherited ? 'disabled' : '' }}>
+                        <span class="form-check-label">{{ __('Include the whole hierarchy below the supervisor', 'refactorytools') }}</span>
+                    </label>
+                    <label class="form-check mb-0 text-nowrap">
+                        <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                               {{ inherited ? 'checked' : '' }}
+                               data-refactorytools-inherit="{{ key }}">
+                        <span class="form-check-label text-muted small">
+                            {{ __('Inherit', 'refactorytools') }}
+                            ({{ parent_values[key] == '1' ? __('on', 'refactorytools') : __('off', 'refactorytools') }})
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <hr>
+
+            {# team_level #}
+            {% set key = 'team_level' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <label class="form-label">{{ __('Detail level for the team', 'refactorytools') }}</label>
+                        <select name="{{ key }}" class="form-select" {{ inherited ? 'disabled' : '' }}>
+                            {% for value, label in level_labels %}
+                                <option value="{{ value }}"
+                                    {{ not inherited and current[key] == value ? 'selected' : '' }}
+                                    {{ inherited and parent_values[key] == value ? 'selected' : '' }}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="pt-4 text-nowrap">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                                   {{ inherited ? 'checked' : '' }}
+                                   data-refactorytools-inherit="{{ key }}">
+                            <span class="form-check-label text-muted small">
+                                {{ __('Inherit', 'refactorytools') }}
+                                ({{ level_labels[parent_values[key]] ?? parent_values[key] }})
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            {# group_level #}
+            {% set key = 'group_level' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <label class="form-label">{{ __('Detail level for group colleagues', 'refactorytools') }}</label>
+                        <select name="{{ key }}" class="form-select" {{ inherited ? 'disabled' : '' }}>
+                            {% for value, label in level_labels %}
+                                <option value="{{ value }}"
+                                    {{ not inherited and current[key] == value ? 'selected' : '' }}
+                                    {{ inherited and parent_values[key] == value ? 'selected' : '' }}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="pt-4 text-nowrap">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                                   {{ inherited ? 'checked' : '' }}
+                                   data-refactorytools-inherit="{{ key }}">
+                            <span class="form-check-label text-muted small">
+                                {{ __('Inherit', 'refactorytools') }}
+                                ({{ level_labels[parent_values[key]] ?? parent_values[key] }})
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            {# default_share_level #}
+            {% set key = 'default_share_level' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <label class="form-label">{{ __('Suggested level when sharing', 'refactorytools') }}</label>
+                        <select name="{{ key }}" class="form-select" {{ inherited ? 'disabled' : '' }}>
+                            {% for value, label in level_labels %}
+                                <option value="{{ value }}"
+                                    {{ not inherited and current[key] == value ? 'selected' : '' }}
+                                    {{ inherited and parent_values[key] == value ? 'selected' : '' }}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="pt-4 text-nowrap">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                                   {{ inherited ? 'checked' : '' }}
+                                   data-refactorytools-inherit="{{ key }}">
+                            <span class="form-check-label text-muted small">
+                                {{ __('Inherit', 'refactorytools') }}
+                                ({{ level_labels[parent_values[key]] ?? parent_values[key] }})
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <hr>
+
+            {# allow_self_request #}
+            {% set key = 'allow_self_request' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <input type="hidden" name="_defined_{{ key }}" value="1">
+                        <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
+                               {{ not inherited and current[key] == '1' ? 'checked' : '' }}
+                               {{ inherited ? 'disabled' : '' }}>
+                        <span class="form-check-label">{{ __('Allow users to request access to a schedule', 'refactorytools') }}</span>
+                    </label>
+                    <label class="form-check mb-0 text-nowrap">
+                        <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                               {{ inherited ? 'checked' : '' }}
+                               data-refactorytools-inherit="{{ key }}">
+                        <span class="form-check-label text-muted small">
+                            {{ __('Inherit', 'refactorytools') }}
+                            ({{ parent_values[key] == '1' ? __('on', 'refactorytools') : __('off', 'refactorytools') }})
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <hr>
+
+            {# default_mode #}
+            {% set key = 'default_mode' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <label class="form-label">{{ __('Default mode', 'refactorytools') }}</label>
+                        <select name="{{ key }}" class="form-select" {{ inherited ? 'disabled' : '' }}>
+                            {% for value, label in mode_labels %}
+                                <option value="{{ value }}"
+                                    {{ not inherited and current[key] == value ? 'selected' : '' }}
+                                    {{ inherited and parent_values[key] == value ? 'selected' : '' }}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="pt-4 text-nowrap">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                                   {{ inherited ? 'checked' : '' }}
+                                   data-refactorytools-inherit="{{ key }}">
+                            <span class="form-check-label text-muted small">
+                                {{ __('Inherit', 'refactorytools') }}
+                                ({{ mode_labels[parent_values[key]] ?? parent_values[key] }})
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            {# auto_load_team #}
+            {% set key = 'auto_load_team' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <input type="hidden" name="_defined_{{ key }}" value="1">
+                        <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
+                               {{ not inherited and current[key] == '1' ? 'checked' : '' }}
+                               {{ inherited ? 'disabled' : '' }}>
+                        <span class="form-check-label">{{ __('Open the schedule with the team already selected', 'refactorytools') }}</span>
+                    </label>
+                    <label class="form-check mb-0 text-nowrap">
+                        <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                               {{ inherited ? 'checked' : '' }}
+                               data-refactorytools-inherit="{{ key }}">
+                        <span class="form-check-label text-muted small">
+                            {{ __('Inherit', 'refactorytools') }}
+                            ({{ parent_values[key] == '1' ? __('on', 'refactorytools') : __('off', 'refactorytools') }})
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            {# technician_panel_enabled #}
+            {% set key = 'technician_panel_enabled' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <input type="hidden" name="_defined_{{ key }}" value="1">
+                        <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
+                               {{ not inherited and current[key] == '1' ? 'checked' : '' }}
+                               {{ inherited ? 'disabled' : '' }}>
+                        <span class="form-check-label">{{ __('Show the "My tickets as a technician" panel', 'refactorytools') }}</span>
+                    </label>
+                    <label class="form-check mb-0 text-nowrap">
+                        <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                               {{ inherited ? 'checked' : '' }}
+                               data-refactorytools-inherit="{{ key }}">
+                        <span class="form-check-label text-muted small">
+                            {{ __('Inherit', 'refactorytools') }}
+                            ({{ parent_values[key] == '1' ? __('on', 'refactorytools') : __('off', 'refactorytools') }})
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <hr>
+
+            {# reservation_allow_edit_all #}
+            {% set key = 'reservation_allow_edit_all' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <input type="hidden" name="_defined_{{ key }}" value="1">
+                        <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
+                               {{ not inherited and current[key] == '1' ? 'checked' : '' }}
+                               {{ inherited ? 'disabled' : '' }}>
+                        <span class="form-check-label">{{ __('Anyone can edit or cancel any reservation', 'refactorytools') }}</span>
+                    </label>
+                    <label class="form-check mb-0 text-nowrap">
+                        <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                               {{ inherited ? 'checked' : '' }}
+                               data-refactorytools-inherit="{{ key }}">
+                        <span class="form-check-label text-muted small">
+                            {{ __('Inherit', 'refactorytools') }}
+                            ({{ parent_values[key] == '1' ? __('on', 'refactorytools') : __('off', 'refactorytools') }})
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            {# reservation_history_visible_to_all #}
+            {% set key = 'reservation_history_visible_to_all' %}
+            {% set inherited = current[key] is null %}
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 flex-grow-1 {{ inherited ? 'opacity-50' : '' }}">
+                        <input type="hidden" name="_defined_{{ key }}" value="1">
+                        <input type="checkbox" class="form-check-input" name="{{ key }}" value="1"
+                               {{ not inherited and current[key] == '1' ? 'checked' : '' }}
+                               {{ inherited ? 'disabled' : '' }}>
+                        <span class="form-check-label">{{ __('Anyone can see the reservation history', 'refactorytools') }}</span>
+                    </label>
+                    <label class="form-check mb-0 text-nowrap">
+                        <input type="checkbox" class="form-check-input" name="_inherit_{{ key }}" value="1"
+                               {{ inherited ? 'checked' : '' }}
+                               data-refactorytools-inherit="{{ key }}">
+                        <span class="form-check-label text-muted small">
+                            {{ __('Inherit', 'refactorytools') }}
+                            ({{ parent_values[key] == '1' ? __('on', 'refactorytools') : __('off', 'refactorytools') }})
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="card-footer text-end">
+            <button type="submit" class="btn btn-primary">
+                {{ __('Save', 'refactorytools') }}
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+    $(function () {
+        // Quando "Herdar" é marcado, desabilita o campo; quando desmarcado, habilita.
+        $(document).on('change', '[data-refactorytools-inherit]', function () {
+            var key     = $(this).data('refactorytools-inherit');
+            var inherit = $(this).is(':checked');
+            var $row    = $(this).closest('.d-flex');
+            $row.find('[name="' + key + '"], [name="_defined_' + key + '"]')
+                .prop('disabled', inherit);
+            $row.find('.flex-grow-1').toggleClass('opacity-50', inherit);
+        });
+    });
+</script>

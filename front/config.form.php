@@ -79,10 +79,11 @@ if (isset($_POST['update'])) {
     return;
 }
 
-// Só duas seções fazem sentido: a completa (link do menu de Planejamento) e
-// "reservations" (botão da própria tela de Reservas, ver
-// `ReservationView::show()`) — qualquer outro valor cai na completa.
-$section = ($_GET['section'] ?? '') === 'reservations' ? 'reservations' : '';
+$section = match($_GET['section'] ?? '') {
+    'reservations' => 'reservations',
+    'general'      => 'general',
+    default        => '',
+};
 
 Html::header(
     __('Plugin configuration', 'refactorytools'),
@@ -93,16 +94,17 @@ Html::header(
 );
 
 TemplateRenderer::getInstance()->display('@refactorytools/config.html.twig', [
-    'section'      => $section,
-    'settings'     => Settings::getAll(),
-    'level_labels' => Share::getLevelLabels(),
-    'mode_labels'  => Settings::getModeLabels(),
-    'types'        => EventProvider::getAvailableTypesForAdmin(),
+    'section'       => $section,
+    'settings'      => Settings::getAll(),
+    'feature_flags' => Settings::getFeatureFlags(),
+    'level_labels'  => Share::getLevelLabels(),
+    'mode_labels'   => Settings::getModeLabels(),
+    'types'         => EventProvider::getAvailableTypesForAdmin(),
     'reservation_types' => ReservationView::getReservableTypesForAdmin(),
     'reservation_items' => ReservationView::getReservableItemsForAdmin(),
-    'reservation_report_user_ids' => Settings::getReservationReportUserIds(),
+    'reservation_report_user_ids'  => Settings::getReservationReportUserIds(),
     'reservation_report_group_ids' => Settings::getReservationReportGroupIds(),
-    'csrf'         => Session::getNewCSRFToken(),
+    'csrf'          => Session::getNewCSRFToken(),
 ]);
 
 Html::footer();

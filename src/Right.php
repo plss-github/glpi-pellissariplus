@@ -75,6 +75,33 @@ final class Right
     }
 
     /**
+     * Retorna apenas os direitos cujas features estão habilitadas na
+     * configuração global do plugin.
+     *
+     * @return array<int, string>
+     */
+    public static function getFilteredForFeatures(): array
+    {
+        $all      = self::getAll();
+        $filtered = [self::USE_REFACTORYTOOLS => $all[self::USE_REFACTORYTOOLS]];
+
+        if (Settings::isFeatureEnabled('feature_planning')) {
+            if (Settings::isFeatureEnabled('feature_team_view')) {
+                $filtered[self::READ_TEAM] = $all[self::READ_TEAM];
+            }
+            $filtered[self::READ_GROUP] = $all[self::READ_GROUP];
+            $filtered[self::READ_ALL]   = $all[self::READ_ALL];
+        }
+
+        if (Settings::isFeatureEnabled('feature_shares')) {
+            $filtered[self::SHARE_OWN]     = $all[self::SHARE_OWN];
+            $filtered[self::REQUEST_ACCESS] = $all[self::REQUEST_ACCESS];
+        }
+
+        return $filtered;
+    }
+
+    /**
      * Conjunto concedido ao(s) perfil(is) Super-Admin na instalação, para que
      * quem instalou o plugin consiga usá-lo sem passar antes por
      * Administração > Perfis.

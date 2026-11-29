@@ -25,6 +25,7 @@
  */
 
 use Glpi\Plugin\Hooks;
+use GlpiPlugin\Refactorytools\EntityConfig;
 use GlpiPlugin\Refactorytools\EventNoteItem;
 use GlpiPlugin\Refactorytools\Menu;
 use GlpiPlugin\Refactorytools\NativeRedirect;
@@ -40,7 +41,7 @@ define('PLUGIN_REFACTORYTOOLS_VERSION', '1.0.8');
 // CFG_GLPI['planning_types'], populatePlanning(), Html::requireJs('fullcalendar'))
 // foram conferidas contra o código-fonte da imagem oficial glpi/glpi:11.0.9.
 define('PLUGIN_REFACTORYTOOLS_MIN_GLPI', '11.0.0');
-define('PLUGIN_REFACTORYTOOLS_MAX_GLPI', '11.1.0');
+define('PLUGIN_REFACTORYTOOLS_MAX_GLPI', '12.1.0');
 
 /**
  * Init: registrado a cada carregamento do GLPI.
@@ -65,6 +66,7 @@ function plugin_init_refactorytools(): void
     // uma aba própria é o caminho usado pelo próprio core.
     Plugin::registerClass(ProfileRights::class, ['addtabon' => Profile::class]);
     Plugin::registerClass(Share::class);
+    Plugin::registerClass(EntityConfig::class, ['addtabon' => Entity::class]);
 
     // Notificação por e-mail quando alguém grava uma nota (ver
     // `EventNotes::save()` / `NotificationTargetEventNoteItem`). O item

@@ -47,6 +47,14 @@ final class Settings
     public static function getDefaults(): array
     {
         return [
+            // Feature flags — habilitam/desabilitam módulos inteiros do plugin.
+            'feature_planning'            => '1',
+            'feature_reservations'        => '1',
+            'feature_shares'              => '1',
+            'feature_team_view'           => '1',
+            'feature_kanban'              => '1',
+            'feature_reservation_history' => '1',
+            'feature_reservation_report'  => '1',
             'team_recursive'     => '0',
             'team_level'         => self::LEVEL_DETAILS,
             'group_level'        => self::LEVEL_DETAILS,
@@ -364,6 +372,66 @@ final class Settings
     public static function isTrue(string $key): bool
     {
         return self::get($key) === '1';
+    }
+
+    public static function isFeatureEnabled(string $feature): bool
+    {
+        return self::isTrue($feature);
+    }
+
+    /**
+     * @return array<string, string>  feature_key => rótulo
+     */
+    public static function getFeatureFlags(): array
+    {
+        return [
+            'feature_planning'            => __('Planning module', 'refactorytools'),
+            'feature_team_view'           => __('Team schedule view', 'refactorytools'),
+            'feature_kanban'              => __('Kanban mode', 'refactorytools'),
+            'feature_reservations'        => __('Reservations module', 'refactorytools'),
+            'feature_reservation_history' => __('Reservation history', 'refactorytools'),
+            'feature_reservation_report'  => __('Reservation report', 'refactorytools'),
+            'feature_shares'              => __('Schedule sharing', 'refactorytools'),
+        ];
+    }
+
+    /**
+     * Chaves de configuração que podem ser sobrepostas por entidade.
+     *
+     * @return array<int, string>
+     */
+    public static function getEntityKeys(): array
+    {
+        return [
+            'team_recursive',
+            'team_level',
+            'group_level',
+            'default_share_level',
+            'allow_self_request',
+            'auto_load_team',
+            'default_mode',
+            'technician_panel_enabled',
+            'reservation_allow_edit_all',
+            'reservation_history_visible_to_all',
+        ];
+    }
+
+    /**
+     * Lê o valor efetivo de uma chave, respeitando a configuração da entidade
+     * ativa (com herança do pai) para chaves entity-level.
+     */
+    public static function getEffective(string $key, ?int $entities_id = null): string
+    {
+        if ($entities_id === null) {
+            $uid = (int) Session::getLoginUserID();
+            $entities_id = $uid > 0 ? (int) ($_SESSION['glpiactive_entity'] ?? 0) : 0;
+        }
+
+        if (in_array($key, self::getEntityKeys(), true)) {
+            return \GlpiPlugin\Refactorytools\EntityConfig::getForEntity($key, $entities_id);
+        }
+
+        return self::get($key);
     }
 
     /**
