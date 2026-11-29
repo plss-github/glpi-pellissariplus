@@ -899,6 +899,86 @@ msgstr "Nenhuma agenda foi compartilhada com você."
 msgid "Sharing is only one of the access paths. Your team (from the user Supervisor field), your groups and administrative access are granted by the profile, under Administration > Profiles > RefactoryTools."
 msgstr "Compartilhamento é só uma das formas de acesso. Sua equipe (pelo campo Supervisor do usuário), seus grupos e o acesso administrativo são liberados pelo perfil, em Administração > Perfis > RefactoryTools."
 
+#: src/PluginConfig.php templates/plugin_config.html.twig
+msgid "Pellissari RefactoryTools plugin configuration"
+msgstr "Configuração do plugin Pellissari RefactoryTools"
+
+#: src/PluginConfig.php
+msgid "Planning module"
+msgstr "Módulo de Planejamento"
+
+#: src/PluginConfig.php
+msgid "Replaces the native Planning with the RefactoryTools calendar, list and Kanban view."
+msgstr "Substitui o Planejamento nativo pelo calendário, lista e Kanban do RefactoryTools."
+
+#: src/PluginConfig.php
+msgid "Team schedule view"
+msgstr "Visão de agenda da equipe"
+
+#: src/PluginConfig.php
+msgid "Allows viewing teammates' schedules (requires the right in Profiles)."
+msgstr "Permite visualizar a agenda dos colegas de equipe (requer direito nos Perfis)."
+
+#: src/PluginConfig.php
+msgid "Kanban mode"
+msgstr "Modo Kanban"
+
+#: src/PluginConfig.php
+msgid "Adds a Kanban board view to organise events by status."
+msgstr "Adiciona uma visão em quadro Kanban para organizar compromissos por status."
+
+#: src/PluginConfig.php
+msgid "Schedule sharing"
+msgstr "Compartilhamento de agenda"
+
+#: src/PluginConfig.php
+msgid "Allows users to share their schedule and request access to others."
+msgstr "Permite que usuários compartilhem sua agenda e solicitem acesso à de outros."
+
+#: src/PluginConfig.php
+msgid "Reservations module"
+msgstr "Módulo de Reservas"
+
+#: src/PluginConfig.php
+msgid "Replaces the native Reservations view with an interactive calendar."
+msgstr "Substitui a tela nativa de Reservas por um calendário interativo."
+
+#: src/PluginConfig.php
+msgid "Reservation history"
+msgstr "Histórico de reservas"
+
+#: src/PluginConfig.php
+msgid "Tracks who created, edited or cancelled each reservation."
+msgstr "Registra quem criou, editou ou cancelou cada reserva."
+
+#: src/PluginConfig.php
+msgid "Reservation report"
+msgstr "Relatório de reservas"
+
+#: src/PluginConfig.php
+msgid "Usage report grouped by user, group and asset type."
+msgstr "Relatório de uso agrupado por usuário, grupo e tipo de ativo."
+
+#: templates/entity_config.html.twig
+msgid "RefactoryTools — features actives for this entity"
+msgstr "RefactoryTools — funcionalidades ativas nesta entidade"
+
+#: templates/entity_config.html.twig
+msgid "Features disabled globally are not shown. Toggle \"inherit\" to follow the parent entity setting."
+msgstr "Funcionalidades desativadas globalmente não são exibidas. Ative \"herdar\" para seguir a configuração da entidade pai."
+
+#: templates/entity_config.html.twig
+msgid "Inherit"
+msgstr "Herdar"
+
+#: templates/entity_config.html.twig
+msgid "On"
+msgstr "Ativado"
+
+#: templates/entity_config.html.twig
+msgid "Off"
+msgstr "Desativado"
+
 #~ msgid "My requested ticket"
 #~ msgstr "Meu chamado como requerente"
 
