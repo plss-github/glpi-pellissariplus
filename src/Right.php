@@ -86,16 +86,11 @@ final class Right
         $filtered = [self::USE_REFACTORYTOOLS => $all[self::USE_REFACTORYTOOLS]];
 
         if (Settings::isFeatureEnabled('feature_planning')) {
-            if (Settings::isFeatureEnabled('feature_team_view')) {
-                $filtered[self::READ_TEAM] = $all[self::READ_TEAM];
-            }
-            $filtered[self::READ_GROUP] = $all[self::READ_GROUP];
-            $filtered[self::READ_ALL]   = $all[self::READ_ALL];
-        }
-
-        if (Settings::isFeatureEnabled('feature_shares')) {
-            $filtered[self::SHARE_OWN]     = $all[self::SHARE_OWN];
-            $filtered[self::REQUEST_ACCESS] = $all[self::REQUEST_ACCESS];
+            $filtered[self::READ_TEAM]       = $all[self::READ_TEAM];
+            $filtered[self::READ_GROUP]      = $all[self::READ_GROUP];
+            $filtered[self::READ_ALL]        = $all[self::READ_ALL];
+            $filtered[self::SHARE_OWN]       = $all[self::SHARE_OWN];
+            $filtered[self::REQUEST_ACCESS]  = $all[self::REQUEST_ACCESS];
         }
 
         return $filtered;

@@ -63,35 +63,10 @@ class PluginConfig extends CommonGLPI
                 'title'       => __('Planning module', 'refactorytools'),
                 'description' => __('Replaces the native Planning with the RefactoryTools calendar, list and Kanban view.', 'refactorytools'),
             ],
-            'feature_team_view' => [
-                'icon'        => 'ti ti-users',
-                'title'       => __('Team schedule view', 'refactorytools'),
-                'description' => __('Allows viewing teammates\' schedules (requires the right in Profiles).', 'refactorytools'),
-            ],
-            'feature_kanban' => [
-                'icon'        => 'ti ti-layout-kanban',
-                'title'       => __('Kanban mode', 'refactorytools'),
-                'description' => __('Adds a Kanban board view to organise events by status.', 'refactorytools'),
-            ],
-            'feature_shares' => [
-                'icon'        => 'ti ti-share',
-                'title'       => __('Schedule sharing', 'refactorytools'),
-                'description' => __('Allows users to share their schedule and request access to others.', 'refactorytools'),
-            ],
             'feature_reservations' => [
                 'icon'        => 'ti ti-bookmark',
                 'title'       => __('Reservations module', 'refactorytools'),
                 'description' => __('Replaces the native Reservations view with an interactive calendar.', 'refactorytools'),
-            ],
-            'feature_reservation_history' => [
-                'icon'        => 'ti ti-history',
-                'title'       => __('Reservation history', 'refactorytools'),
-                'description' => __('Tracks who created, edited or cancelled each reservation.', 'refactorytools'),
-            ],
-            'feature_reservation_report' => [
-                'icon'        => 'ti ti-chart-bar',
-                'title'       => __('Reservation report', 'refactorytools'),
-                'description' => __('Usage report grouped by user, group and asset type.', 'refactorytools'),
             ],
         ];
     }

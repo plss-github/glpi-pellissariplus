@@ -14,6 +14,7 @@ use Entity;
 use Html;
 use Session;
 use Glpi\Application\View\TemplateRenderer;
+use GlpiPlugin\Refactorytools\PluginConfig;
 
 class EntityConfig extends CommonGLPI
 {
@@ -61,13 +62,12 @@ class EntityConfig extends CommonGLPI
 
         $current       = self::loadForEntity($entities_id);
         $parent_values = self::resolveParentValues($entities_id);
-        $features      = Settings::getFeatureFlags();
 
         TemplateRenderer::getInstance()->display('@refactorytools/entity_config.html.twig', [
             'entities_id'   => $entities_id,
             'current'       => $current,
             'parent_values' => $parent_values,
-            'features'      => $features,
+            'features'      => PluginConfig::getFeatureCards(),
             'csrf'          => Session::getNewCSRFToken(),
         ]);
     }
@@ -252,11 +252,6 @@ class EntityConfig extends CommonGLPI
                 `entities_id` int {$sign} NOT NULL,
                 `feature_planning` tinyint(1) NULL DEFAULT NULL,
                 `feature_reservations` tinyint(1) NULL DEFAULT NULL,
-                `feature_shares` tinyint(1) NULL DEFAULT NULL,
-                `feature_team_view` tinyint(1) NULL DEFAULT NULL,
-                `feature_kanban` tinyint(1) NULL DEFAULT NULL,
-                `feature_reservation_history` tinyint(1) NULL DEFAULT NULL,
-                `feature_reservation_report` tinyint(1) NULL DEFAULT NULL,
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `entities_id` (`entities_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC");

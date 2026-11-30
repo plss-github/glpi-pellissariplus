@@ -385,13 +385,8 @@ final class Settings
     public static function getFeatureFlags(): array
     {
         return [
-            'feature_planning'            => __('Planning module', 'refactorytools'),
-            'feature_team_view'           => __('Team schedule view', 'refactorytools'),
-            'feature_kanban'              => __('Kanban mode', 'refactorytools'),
-            'feature_reservations'        => __('Reservations module', 'refactorytools'),
-            'feature_reservation_history' => __('Reservation history', 'refactorytools'),
-            'feature_reservation_report'  => __('Reservation report', 'refactorytools'),
-            'feature_shares'              => __('Schedule sharing', 'refactorytools'),
+            'feature_planning'     => __('Planning module', 'refactorytools'),
+            'feature_reservations' => __('Reservations module', 'refactorytools'),
         ];
     }
 

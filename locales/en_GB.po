@@ -1142,52 +1142,12 @@ msgid "Replaces the native Planning with the RefactoryTools calendar, list and K
 msgstr "Replaces the native Planning with the RefactoryTools calendar, list and Kanban view."
 
 #: src/PluginConfig.php
-msgid "Team schedule view"
-msgstr "Team schedule view"
-
-#: src/PluginConfig.php
-msgid "Allows viewing teammates' schedules (requires the right in Profiles)."
-msgstr "Allows viewing teammates' schedules (requires the right in Profiles)."
-
-#: src/PluginConfig.php
-msgid "Kanban mode"
-msgstr "Kanban mode"
-
-#: src/PluginConfig.php
-msgid "Adds a Kanban board view to organise events by status."
-msgstr "Adds a Kanban board view to organise events by status."
-
-#: src/PluginConfig.php
-msgid "Schedule sharing"
-msgstr "Schedule sharing"
-
-#: src/PluginConfig.php
-msgid "Allows users to share their schedule and request access to others."
-msgstr "Allows users to share their schedule and request access to others."
-
-#: src/PluginConfig.php
 msgid "Reservations module"
 msgstr "Reservations module"
 
 #: src/PluginConfig.php
 msgid "Replaces the native Reservations view with an interactive calendar."
 msgstr "Replaces the native Reservations view with an interactive calendar."
-
-#: src/PluginConfig.php
-msgid "Reservation history"
-msgstr "Reservation history"
-
-#: src/PluginConfig.php
-msgid "Tracks who created, edited or cancelled each reservation."
-msgstr "Tracks who created, edited or cancelled each reservation."
-
-#: src/PluginConfig.php
-msgid "Reservation report"
-msgstr "Reservation report"
-
-#: src/PluginConfig.php
-msgid "Usage report grouped by user, group and asset type."
-msgstr "Usage report grouped by user, group and asset type."
 
 #: templates/entity_config.html.twig
 msgid "RefactoryTools — features actives for this entity"
