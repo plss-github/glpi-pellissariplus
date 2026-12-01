@@ -18,6 +18,7 @@ use GlpiPlugin\Refactorytools\ReservationView;
 use GlpiPlugin\Refactorytools\Right;
 use GlpiPlugin\Refactorytools\Settings;
 use GlpiPlugin\Refactorytools\Share;
+use GlpiPlugin\Refactorytools\TaskCategoryConfig;
 
 Session::checkRight(Right::NAME, Right::READ_ALL);
 
@@ -81,16 +82,45 @@ if (isset($_POST['update'])) {
 
 $section = match($_GET['section'] ?? '') {
     'reservations' => 'reservations',
+    'tasks'        => 'tasks',
     default        => '',
 };
+
+// Salva regra de categoria de tarefa (seção tasks)
+if ($section === 'tasks' && isset($_POST['_rt_task_category_save'])) {
+    $category_id = (int) ($_POST['taskcategories_id'] ?? 0);
+    if ($category_id > 0) {
+        TaskCategoryConfig::saveForCategory($category_id, [
+            'require_attachment_on_complete' => isset($_POST['require_attachment_on_complete']) ? 1 : 0,
+        ]);
+        Session::addMessageAfterRedirect(
+            htmlescape(__('Configuration saved.', 'refactorytools')),
+            false,
+            INFO
+        );
+    }
+    Html::back();
+    return;
+}
 
 Html::header(
     __('Plugin configuration', 'refactorytools'),
     $_SERVER['PHP_SELF'],
-    'helpdesk',
-    Menu::getMenuItemKey(),
-    'refactorytools_config'
+    'config',
+    'plugins',
+    'refactorytools'
 );
+
+// Carrega categorias de tarefa apenas quando necessário
+$task_categories = [];
+$task_configs    = [];
+if ($section === 'tasks') {
+    global $DB;
+    foreach ($DB->request(['FROM' => 'glpi_taskcategories', 'ORDER' => 'name']) as $row) {
+        $task_categories[(int) $row['id']] = $row['name'];
+    }
+    $task_configs = TaskCategoryConfig::getAllConfigs();
+}
 
 TemplateRenderer::getInstance()->display('@refactorytools/config.html.twig', [
     'section'       => $section,
@@ -102,6 +132,8 @@ TemplateRenderer::getInstance()->display('@refactorytools/config.html.twig', [
     'reservation_items' => ReservationView::getReservableItemsForAdmin(),
     'reservation_report_user_ids'  => Settings::getReservationReportUserIds(),
     'reservation_report_group_ids' => Settings::getReservationReportGroupIds(),
+    'task_categories' => $task_categories,
+    'task_configs'    => $task_configs,
     'csrf'          => Session::getNewCSRFToken(),
 ]);
 

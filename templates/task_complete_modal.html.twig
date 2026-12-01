@@ -1,0 +1,111 @@
+{#
+ # RefactoryTools — modal de conclusão de tarefa.
+ # Injetado uma vez no <body> e reutilizado por todas as tarefas da página.
+ # O JS popula os campos ocultos e os indicadores de obrigatoriedade antes de exibir.
+ #}
+
+<div class="modal fade" id="rt-task-complete-modal" tabindex="-1"
+     aria-labelledby="rt-task-complete-label" aria-hidden="true">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+
+            {# Header limpo e compacto #}
+            <div class="modal-header border-0 pb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="avatar avatar-sm bg-success-lt text-success">
+                        <i class="ti ti-circle-check"></i>
+                    </span>
+                    <h5 class="modal-title mb-0" id="rt-task-complete-label">
+                        {{ __('Conclude task', 'refactorytools') }}
+                    </h5>
+                </div>
+                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body px-4 pt-1 pb-3">
+
+                {# Campos ocultos #}
+                <input type="hidden" id="rt-complete-itemtype" value="">
+                <input type="hidden" id="rt-complete-items-id" value="">
+
+                {# ---- Foto / Anexo — campo principal para técnico de campo ---- #}
+                <div class="rt-cm-field">
+                    <div class="rt-cm-label-row">
+                        <i class="ti ti-camera"></i>
+                        <span>{{ __('Photo / Attachment', 'refactorytools') }}</span>
+                        <span class="badge bg-orange text-white ms-auto d-none" id="rt-req-attachment">{{ __('Required', 'refactorytools') }}</span>
+                        <span class="badge bg-secondary-lt text-secondary ms-auto" id="rt-opt-attachment">{{ __('optional', 'refactorytools') }}</span>
+                    </div>
+                    <label class="rt-upload-zone" id="rt-dropzone">
+                        <div class="rt-upload-idle-state">
+                            <i class="ti ti-camera-plus rt-upload-big-icon"></i>
+                            <span class="rt-upload-hint-text">{{ __('Tap to add photo or file', 'refactorytools') }}</span>
+                            <span class="rt-upload-sub-text">jpg, png, pdf, doc…</span>
+                        </div>
+                        <div class="rt-upload-done-state">
+                            <i class="ti ti-circle-check rt-upload-big-icon text-success"></i>
+                            <span class="rt-file-name-text" id="rt-file-name-text"
+                                  data-empty="{{ __('No file selected', 'refactorytools') }}">
+                                {{ __('No file selected', 'refactorytools') }}
+                            </span>
+                            <span class="rt-upload-sub-text">{{ __('Tap to change', 'refactorytools') }}</span>
+                        </div>
+                        <input type="file" id="rt-complete-file" class="rt-file-hidden">
+                    </label>
+                </div>
+
+                {# ---- Nota de conclusão ---- #}
+                <div class="rt-cm-field">
+                    <label class="rt-cm-label-row" for="rt-complete-content">
+                        <i class="ti ti-notes"></i>
+                        <span>{{ __('Completion note', 'refactorytools') }}</span>
+                        <span class="badge bg-orange text-white ms-auto d-none" id="rt-req-note">{{ __('Required', 'refactorytools') }}</span>
+                        <span class="badge bg-secondary-lt text-secondary ms-auto" id="rt-opt-note">{{ __('optional', 'refactorytools') }}</span>
+                    </label>
+                    <textarea id="rt-complete-content" class="form-control"
+                              rows="3"
+                              placeholder="{{ __('Describe what was done', 'refactorytools') }}"></textarea>
+                </div>
+
+                {# ---- Tempo gasto ---- #}
+                <div class="rt-cm-field mb-0">
+                    <div class="rt-cm-label-row">
+                        <i class="ti ti-clock"></i>
+                        <span>{{ __('Time spent', 'refactorytools') }}</span>
+                        <span class="badge bg-orange text-white ms-auto d-none" id="rt-req-time">{{ __('Required', 'refactorytools') }}</span>
+                    </div>
+                    <div class="rt-time-row">
+                        <input type="number" id="rt-complete-hours" class="form-control rt-time-input"
+                               min="0" max="999" value="0" aria-label="{{ __('Hours', 'refactorytools') }}">
+                        <span class="rt-time-unit-label">{{ __('h', 'refactorytools') }}</span>
+                        <input type="number" id="rt-complete-minutes" class="form-control rt-time-input"
+                               min="0" max="59" value="0" aria-label="{{ __('min', 'refactorytools') }}">
+                        <span class="rt-time-unit-label">{{ __('min', 'refactorytools') }}</span>
+                    </div>
+                </div>
+
+                {# Alerta de erro — data-msg-* são lidos pelo JS para i18n sem hardcode #}
+                <div id="rt-complete-error" class="alert alert-danger d-none mt-3 mb-0 py-2 px-3"
+                     role="alert" style="font-size:.85rem"
+                     data-msg-note="{{ __('The completion note is required.', 'refactorytools') }}"
+                     data-msg-time="{{ __('Time spent is required.', 'refactorytools') }}"
+                     data-msg-attachment="{{ __('An attachment is required.', 'refactorytools') }}"
+                     data-msg-server-error="{{ __('Could not complete the task. Please try again.', 'refactorytools') }}"
+                     data-msg-network-error="{{ __('Network error. Please check your connection and try again.', 'refactorytools') }}"></div>
+
+            </div>
+
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-ghost-secondary" data-bs-dismiss="modal">
+                    {{ __('Cancel', 'refactorytools') }}
+                </button>
+                <button type="button" class="btn btn-success rt-cm-submit" id="rt-complete-submit">
+                    <span class="spinner-border spinner-border-sm d-none me-1" id="rt-complete-spinner"></span>
+                    <i class="ti ti-circle-check me-1" id="rt-complete-icon"></i>
+                    {{ __('Conclude', 'refactorytools') }}
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>

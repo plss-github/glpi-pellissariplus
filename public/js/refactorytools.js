@@ -2175,3 +2175,670 @@ var GlpiRefactoryTools = {
         return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + amount + ')';
     }
 };
+
+/* =========================================================================
+ * RefactoryTools — TaskActions
+ *
+ * Os botões de ação (badge de estado + botão Concluir) são injetados
+ * server-side pelo hook POST_SHOW_ITEM (TaskManager::postShowItem).
+ * Este módulo só cuida do modal de conclusão e do POST AJAX.
+ * ========================================================================= */
+
+var RtTaskActions = (function () {
+
+    var AJAX_URL = (window.CFG_GLPI && CFG_GLPI.root_doc ? CFG_GLPI.root_doc : '')
+        + '/plugins/refactorytools/ajax/task_actions.php';
+
+    // -----------------------------------------------------------------
+    // Reposicionamento da barra de ações para o header do card.
+    // PHP injeta a barra após o .row; JS a move para .timeline-item-buttons.
+    // MutationObserver detecta qualquer AJAX que traga .rt-task-actions.
+    // Flag _rtBarMoved só é setada após sucesso — permite retry automático.
+    // -----------------------------------------------------------------
+
+    function rtGetCsrf() {
+        var el = document.querySelector('input[name="_glpi_csrf_token"]');
+        return el ? el.value : '';
+    }
+
+    function rtMoveBar(item, attempt) {
+        if (item._rtBarMoved) { return; }
+        attempt = (typeof attempt === 'number') ? attempt : 0;
+
+        var bar = item.querySelector('.rt-task-actions');
+        if (!bar) { return; }
+
+        // Já está dentro de timeline-item-buttons (dupla chamada)
+        if (bar.closest('.timeline-item-buttons')) {
+            item._rtBarMoved = true;
+            rtExtractPromote(item, bar);
+            return;
+        }
+
+        var buttonsArea = item.querySelector('.timeline-item-buttons');
+        if (!buttonsArea) {
+            // Container ainda não está no DOM (GLPI carrega timeline em dois passos).
+            // Tenta novamente com backoff até 10x (1,5 s total).
+            if (attempt < 10) {
+                setTimeout(function () { rtMoveBar(item, attempt + 1); }, 150);
+            }
+            return;
+        }
+
+        // Move a barra para o header (antes dos botões nativos do GLPI)
+        buttonsArea.insertBefore(bar, buttonsArea.firstChild);
+        item._rtBarMoved = true;
+
+        // Extrai o botão "Promover para chamado" do dropdown nativo (oculto por CSS)
+        rtExtractPromote(item, bar);
+    }
+
+    /**
+     * Extrai o link "Promover para chamado" do dropdown nativo do GLPI
+     * (que está oculto por CSS via .timeline-more-actions) e cria um botão
+     * visível antes do ícone de lápis na nossa barra.
+     */
+    function rtExtractPromote(item, bar) {
+        if (bar._rtPromoteExtracted) { return; }
+
+        // .timeline-more-actions é o BOTÃO toggle do dropdown — os links <a>
+        // ficam no .dropdown-menu irmão, dentro do mesmo .dropdown pai.
+        var toggleBtn = item.querySelector('.timeline-more-actions');
+        if (!toggleBtn) { bar._rtPromoteExtracted = true; return; }
+
+        var dropdownDiv = toggleBtn.closest('.dropdown') || toggleBtn.parentNode;
+        if (!dropdownDiv) { bar._rtPromoteExtracted = true; return; }
+
+        // Procura link de promoção: pela URL (?_promoted_) ou pelo texto
+        var link = null;
+        var allLinks = dropdownDiv.querySelectorAll('a');
+        for (var i = 0; i < allLinks.length; i++) {
+            var href = (allLinks[i].getAttribute('href') || '').toLowerCase();
+            var txt  = (allLinks[i].textContent || '').trim().toLowerCase();
+            if (href.indexOf('promoted') !== -1 ||
+                txt.indexOf('promov')    !== -1 ||
+                txt.indexOf('promote')   !== -1) {
+                link = allLinks[i];
+                break;
+            }
+        }
+        if (!link) { bar._rtPromoteExtracted = true; return; }
+
+        var promoteBtn = document.createElement('a');
+        promoteBtn.href      = link.href;
+        promoteBtn.className = 'btn btn-sm btn-ghost-info rt-task-promote-btn';
+        promoteBtn.title     = link.textContent.trim();
+        promoteBtn.innerHTML = '<i class="ti ti-ticket"></i>';
+
+        // Insere antes do botão lápis
+        var pencilBtn = bar.querySelector('.rt-task-edit-btn');
+        if (pencilBtn) {
+            bar.insertBefore(promoteBtn, pencilBtn);
+        } else {
+            bar.appendChild(promoteBtn);
+        }
+
+        bar._rtPromoteExtracted = true;
+    }
+
+    function rtInitAll() {
+        document.querySelectorAll('.rt-task-actions').forEach(function (bar) {
+            var item = bar.closest('.timeline-item');
+            if (item) { rtMoveBar(item); }
+        });
+    }
+
+    // MutationObserver: reage a .rt-task-actions OU .timeline-item-buttons entrando no DOM.
+    // GLPI 11 pode carregar a timeline em dois passos de AJAX: primeiro o conteúdo da tarefa
+    // (que inclui nosso .rt-task-actions), depois o header do card (que inclui
+    // .timeline-item-buttons). Precisamos reiniciar em ambos os casos.
+    var _rtObserver = new MutationObserver(function (mutations) {
+        var needsInit = false;
+        for (var i = 0; i < mutations.length; i++) {
+            var added = mutations[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+                var node = added[j];
+                if (node.nodeType !== 1) { continue; }
+                if ((node.classList && (
+                        node.classList.contains('rt-task-actions') ||
+                        node.classList.contains('timeline-item-buttons')
+                    )) ||
+                    (node.querySelector && (
+                        node.querySelector('.rt-task-actions') ||
+                        node.querySelector('.timeline-item-buttons')
+                    ))) {
+                    needsInit = true;
+                    break;
+                }
+            }
+            if (needsInit) { break; }
+        }
+        if (needsInit) {
+            setTimeout(rtInitAll, 50);
+        }
+    });
+
+    // Inicia observer + run inicial. Os retries extras cobrem o caso em que o GLPI
+    // termina de montar a timeline via AJAX após o DOMContentLoaded.
+    function rtStart() {
+        _rtObserver.observe(document.body, { childList: true, subtree: true });
+        rtInitAll();
+        setTimeout(rtInitAll, 400);
+        setTimeout(rtInitAll, 1200);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', rtStart);
+    } else {
+        rtStart();
+    }
+
+    // Re-inicializa em eventos de refresh da timeline do GLPI
+    document.addEventListener('glpi:timeline:refresh', function () { setTimeout(rtInitAll, 100); });
+    document.addEventListener('glpi:itil:refresh',     function () { setTimeout(rtInitAll, 100); });
+
+    // -----------------------------------------------------------------
+    // Event delegation — pencil, trash e complete button
+    // -----------------------------------------------------------------
+
+    document.addEventListener('click', function (e) {
+        var target = e.target;
+        if (!target || !target.closest) { return; }
+
+        // Botão lápis → aciona link de edição nativo do GLPI
+        var editBtn = target.closest('.rt-task-edit-btn');
+        if (editBtn) {
+            var item = editBtn.closest('.timeline-item');
+            if (item) {
+                var editLink = item.querySelector('.edit-timeline-item');
+                if (editLink) { editLink.click(); }
+            }
+            return;
+        }
+
+        // Botão Reabrir → POST action=reopen
+        var reopenBtn = target.closest('.rt-task-reopen-btn');
+        if (reopenBtn) {
+            var itemtype = reopenBtn.getAttribute('data-itemtype');
+            var itemsId  = reopenBtn.getAttribute('data-items-id');
+
+            fetch(AJAX_URL, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body:    new URLSearchParams({
+                    action:           'reopen',
+                    itemtype:         itemtype,
+                    items_id:         itemsId,
+                    _glpi_csrf_token: rtGetCsrf(),
+                }).toString(),
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success) {
+                    alert(data.message || 'Could not reopen task.');
+                    return;
+                }
+                var card = document.querySelector(
+                    '.timeline-item[data-itemtype="' + itemtype + '"][data-items-id="' + itemsId + '"]'
+                );
+                if (!card) { return; }
+
+                // Atualiza badge
+                var badge = card.querySelector('.rt-task-badge');
+                if (badge) {
+                    badge.className   = 'badge ' + (data.state_class || 'bg-warning-lt text-warning') + ' rt-task-badge';
+                    badge.textContent = data.state_label || '';
+                }
+
+                // Substitui botão Reabrir por botão Concluir
+                var rb = card.querySelector('.rt-task-reopen-btn');
+                if (rb) {
+                    // B2: lê flags de obrigatoriedade gravadas server-side na barra
+                    var bar  = card.querySelector('.rt-task-actions');
+                    var rn   = bar ? (bar.getAttribute('data-rt-req-note')       || '0') : '0';
+                    var ra   = bar ? (bar.getAttribute('data-rt-req-attachment') || '0') : '0';
+                    var rt   = bar ? (bar.getAttribute('data-rt-req-time')       || '0') : '0';
+                    var concBtn = document.createElement('button');
+                    concBtn.type      = 'button';
+                    concBtn.className = 'btn btn-sm btn-success rt-task-complete-btn';
+                    var itypeSafe = JSON.stringify(itemtype);
+                    concBtn.setAttribute('onclick',
+                        'RtTaskActions.openModal(' + itypeSafe + ', ' + itemsId + ', ' + rn + ', ' + ra + ', ' + rt + ')'
+                    );
+                    // S2: evitar XSS — ícone via createElement, label via textContent
+                    var concIcon = document.createElement('i');
+                    concIcon.className = 'ti ti-circle-check me-1';
+                    concBtn.appendChild(concIcon);
+                    concBtn.appendChild(document.createTextNode(data.conclude_label || 'Concluir'));
+                    rb.parentNode.replaceChild(concBtn, rb);
+                }
+            })
+            .catch(function (err) {
+                alert('Network error. Please try again.');
+                console.error('[RefactoryTools] reopen error:', err);
+            });
+            return;
+        }
+
+        // Botão lixeira → confirma e faz DELETE via AJAX
+        var delBtn = target.closest('.rt-task-delete-btn');
+        if (delBtn) {
+            var itemtype = delBtn.getAttribute('data-itemtype');
+            var itemsId  = delBtn.getAttribute('data-items-id');
+            // Q2: mensagem de confirmação via data-confirm (i18n)
+            var confirmMsg = delBtn.getAttribute('data-confirm') || 'Delete this task?';
+            if (!confirm(confirmMsg)) { return; }
+
+            fetch(AJAX_URL, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body:    new URLSearchParams({
+                    action:              'delete',
+                    itemtype:            itemtype,
+                    items_id:            itemsId,
+                    _glpi_csrf_token:    rtGetCsrf(),
+                }).toString(),
+            })
+            .then(function (r) {
+                if (!r.ok) { throw new Error('HTTP ' + r.status); }
+                return r.json();
+            })
+            .then(function (data) {
+                if (data.success) {
+                    var timelineItem = delBtn.closest('.timeline-item');
+                    if (timelineItem) { timelineItem.remove(); }
+                } else {
+                    alert(data.message || 'Could not delete task.');
+                }
+            })
+            .catch(function (err) {
+                alert('Network error. Please try again.');
+                console.error('[RefactoryTools] delete error:', err);
+            });
+        }
+    });
+
+    // -----------------------------------------------------------------
+    // Modal — criado lazily na primeira chamada
+    // -----------------------------------------------------------------
+
+    function ensureModal() {
+        var modalEl = document.getElementById('rt-task-complete-modal');
+        // Move o modal para o <body> para escapar de qualquer stacking context
+        // de ancestrais (z-index, transform, overflow:hidden, etc.)
+        if (modalEl && modalEl.parentNode !== document.body) {
+            document.body.appendChild(modalEl);
+        }
+        var submit = document.getElementById('rt-complete-submit');
+        if (submit && !submit._rtListenerAdded) {
+            submit.addEventListener('click', submitCompletion);
+            submit._rtListenerAdded = true;
+        }
+        // Mostra nome do arquivo quando selecionado
+        var fileEl = document.getElementById('rt-complete-file');
+        if (fileEl && !fileEl._rtListenerAdded) {
+            fileEl.addEventListener('change', function () {
+                var nameEl = document.getElementById('rt-file-name-text');
+                if (!nameEl) { return; }
+                if (fileEl.files && fileEl.files[0]) {
+                    nameEl.textContent = fileEl.files[0].name;
+                    nameEl.classList.add('rt-has-file');
+                } else {
+                    nameEl.textContent = nameEl.getAttribute('data-empty') || '';
+                    nameEl.classList.remove('rt-has-file');
+                }
+            });
+            fileEl._rtListenerAdded = true;
+        }
+        // Drag-over visual no dropzone
+        var dz = document.getElementById('rt-dropzone');
+        if (dz && !dz._rtListenerAdded) {
+            dz.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                dz.classList.add('rt-drag-over');
+            });
+            dz.addEventListener('dragleave', function () { dz.classList.remove('rt-drag-over'); });
+            dz.addEventListener('drop', function (e) {
+                e.preventDefault();
+                dz.classList.remove('rt-drag-over');
+                var files = e.dataTransfer && e.dataTransfer.files;
+                if (files && files[0] && fileEl) {
+                    // Injeta arquivo no input via DataTransfer
+                    try {
+                        var dt = new DataTransfer();
+                        dt.items.add(files[0]);
+                        fileEl.files = dt.files;
+                        fileEl.dispatchEvent(new Event('change'));
+                    } catch (_) {}
+                }
+            });
+            dz._rtListenerAdded = true;
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Abre o modal para uma tarefa específica
+    // -----------------------------------------------------------------
+
+    function openModal(itemtype, itemsId, reqNote, reqAttachment, reqTime) {
+        ensureModal();
+
+        var itypeEl   = document.getElementById('rt-complete-itemtype');
+        var iidEl     = document.getElementById('rt-complete-items-id');
+        var hoursEl   = document.getElementById('rt-complete-hours');
+        var minsEl    = document.getElementById('rt-complete-minutes');
+        var contentEl = document.getElementById('rt-complete-content');
+        var errorEl   = document.getElementById('rt-complete-error');
+        var modalEl   = document.getElementById('rt-task-complete-modal');
+
+        if (!modalEl || !itypeEl || !iidEl) {
+            console.error('[RefactoryTools] openModal: modal elements not found');
+            return;
+        }
+
+        itypeEl.value   = itemtype;
+        iidEl.value     = String(itemsId);
+        hoursEl.value   = '0';
+        minsEl.value    = '0';
+        contentEl.value = '';
+        errorEl.classList.add('d-none');
+
+        // Reset arquivo
+        var fileEl     = document.getElementById('rt-complete-file');
+        var fileNameEl = document.getElementById('rt-file-name-text');
+        if (fileEl) { fileEl.value = ''; }
+        if (fileNameEl) {
+            fileNameEl.textContent = fileNameEl.getAttribute('data-empty') || '';
+            fileNameEl.classList.remove('rt-has-file');
+        }
+
+        // Indicadores de obrigatoriedade (* / opcional)
+        rtSetRequired('rt-req-note',       'rt-opt-note',       !!reqNote);
+        rtSetRequired('rt-req-attachment', 'rt-opt-attachment', !!reqAttachment);
+        rtSetRequired('rt-req-time',       null,                !!reqTime);
+
+        // Guarda flags para validação no submit
+        modalEl._rtReqNote       = !!reqNote;
+        modalEl._rtReqAttachment = !!reqAttachment;
+        modalEl._rtReqTime       = !!reqTime;
+
+        rtShowModal(modalEl);
+    }
+
+    function rtSetRequired(reqId, optId, isRequired) {
+        var reqEl = document.getElementById(reqId);
+        var optEl = optId ? document.getElementById(optId) : null;
+        if (reqEl) { reqEl.classList.toggle('d-none', !isRequired); }
+        if (optEl) { optEl.classList.toggle('d-none', isRequired); }
+    }
+
+    function rtShowModal(el) {
+        // Bootstrap 5 UMD (window.bootstrap) — forma padrão no GLPI 11
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(el).show();
+            return;
+        }
+        // Fallback: jQuery Bootstrap plugin (GLPI ainda carrega jQuery)
+        if (window.jQuery && jQuery.fn.modal) {
+            jQuery(el).modal('show');
+            return;
+        }
+        // Fallback vanilla: exibe manualmente
+        el.style.display = 'block';
+        el.classList.add('show');
+        document.body.classList.add('modal-open');
+        if (!document.querySelector('.modal-backdrop')) {
+            var bd = document.createElement('div');
+            bd.className = 'modal-backdrop fade show';
+            document.body.appendChild(bd);
+        }
+    }
+
+    function rtHideModal(el) {
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(el).hide();
+            return;
+        }
+        if (window.jQuery && jQuery.fn.modal) {
+            jQuery(el).modal('hide');
+            return;
+        }
+        el.style.display = 'none';
+        el.classList.remove('show');
+        document.body.classList.remove('modal-open');
+        var bd = document.querySelector('.modal-backdrop');
+        if (bd) { bd.remove(); }
+    }
+
+    // -----------------------------------------------------------------
+    // Submit do modal → POST AJAX
+    // -----------------------------------------------------------------
+
+    function submitCompletion() {
+        var itypeEl   = document.getElementById('rt-complete-itemtype');
+        var iidEl     = document.getElementById('rt-complete-items-id');
+        var hoursEl   = document.getElementById('rt-complete-hours');
+        var minsEl    = document.getElementById('rt-complete-minutes');
+        var contentEl = document.getElementById('rt-complete-content');
+        var spinner   = document.getElementById('rt-complete-spinner');
+        var icon      = document.getElementById('rt-complete-icon');
+        var errorEl   = document.getElementById('rt-complete-error');
+        var btn       = document.getElementById('rt-complete-submit');
+        var fileEl    = document.getElementById('rt-complete-file');
+
+        // Q4: guard against missing DOM elements
+        if (!itypeEl || !iidEl || !hoursEl || !minsEl || !contentEl || !btn || !errorEl) {
+            console.error('[RefactoryTools] submitCompletion: modal elements not found');
+            return;
+        }
+
+        var itemtype = itypeEl.value;
+        var itemsId  = iidEl.value;
+        var hours    = parseInt(hoursEl.value, 10) || 0;
+        var minutes  = parseInt(minsEl.value, 10) || 0;
+        var content  = contentEl.value.trim();
+
+        // Validação de campos obrigatórios (flags guardadas no openModal)
+        // Q1: mensagens de validação lidas dos data-msg-* do template Twig (i18n)
+        var modalEl = document.getElementById('rt-task-complete-modal');
+        if (modalEl) {
+            if (modalEl._rtReqNote && !contentEl.value.trim()) {
+                errorEl.textContent = errorEl.getAttribute('data-msg-note') || 'The completion note is required.';
+                errorEl.classList.remove('d-none');
+                contentEl.focus();
+                return;
+            }
+            if (modalEl._rtReqTime && hours === 0 && minutes === 0) {
+                errorEl.textContent = errorEl.getAttribute('data-msg-time') || 'Time spent is required.';
+                errorEl.classList.remove('d-none');
+                hoursEl.focus();
+                return;
+            }
+            if (modalEl._rtReqAttachment && fileEl && (!fileEl.files || !fileEl.files[0])) {
+                errorEl.textContent = errorEl.getAttribute('data-msg-attachment') || 'An attachment is required.';
+                errorEl.classList.remove('d-none');
+                return;
+            }
+        }
+
+        btn.disabled = true;
+        spinner.classList.remove('d-none');
+        icon.classList.add('d-none');
+        errorEl.classList.add('d-none');
+
+        // FormData permite enviar arquivo junto
+        var fd = new FormData();
+        fd.append('action',           'complete');
+        fd.append('itemtype',         itemtype);
+        fd.append('items_id',         itemsId);
+        fd.append('hours',            hours);
+        fd.append('minutes',          minutes);
+        fd.append('content',          content);
+        fd.append('_glpi_csrf_token', rtGetCsrf());
+        if (fileEl && fileEl.files && fileEl.files[0]) {
+            fd.append('attachment', fileEl.files[0]);
+        }
+
+        fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(function (r) {
+            if (!r.ok) { throw new Error('HTTP ' + r.status); }
+            return r.json();
+        })
+        .then(function (data) {
+            if (data.success) {
+                var modalEl = document.getElementById('rt-task-complete-modal');
+                rtHideModal(modalEl);
+
+                var card = document.querySelector(
+                    '.timeline-item[data-itemtype="' + itemtype + '"][data-items-id="' + itemsId + '"]'
+                );
+                if (card) {
+                    // Atualiza badge com rótulo do servidor (i18n correto)
+                    var badge = card.querySelector('.rt-task-badge');
+                    if (badge) {
+                        badge.className   = 'badge ' + (data.state_class || 'bg-success-lt text-success') + ' rt-task-badge';
+                        badge.textContent = data.state_label || '';
+                    }
+
+                    // Substitui botão Concluir por botão Reabrir
+                    var completeBtn = card.querySelector('.rt-task-complete-btn');
+                    if (completeBtn) {
+                        var reopenBtn = document.createElement('button');
+                        reopenBtn.type      = 'button';
+                        reopenBtn.className = 'btn btn-sm btn-ghost-warning rt-task-reopen-btn';
+                        reopenBtn.setAttribute('data-itemtype', itemtype);
+                        reopenBtn.setAttribute('data-items-id', itemsId);
+                        // S2: evitar XSS — ícone via createElement, label via textContent
+                        var reopenIcon = document.createElement('i');
+                        reopenIcon.className = 'ti ti-refresh me-1';
+                        reopenBtn.appendChild(reopenIcon);
+                        reopenBtn.appendChild(document.createTextNode(data.reopen_label || 'Reabrir'));
+                        completeBtn.parentNode.replaceChild(reopenBtn, completeBtn);
+                    }
+                }
+            } else {
+                // Q1: mensagens de erro do servidor via data-msg-* (i18n)
+                errorEl.textContent = data.message
+                    || errorEl.getAttribute('data-msg-server-error')
+                    || 'Could not complete the task. Please try again.';
+                errorEl.classList.remove('d-none');
+            }
+        })
+        .catch(function () {
+            // Q1: mensagem de rede via data-msg-network-error (i18n)
+            errorEl.textContent = errorEl.getAttribute('data-msg-network-error')
+                || 'Network error. Please check your connection and try again.';
+            errorEl.classList.remove('d-none');
+        })
+        .finally(function () {
+            btn.disabled = false;
+            spinner.classList.add('d-none');
+            icon.classList.remove('d-none');
+        });
+    }
+
+    return {
+        openModal:   openModal,
+        ensureModal: ensureModal,
+    };
+
+}());
+
+// =============================================================================
+// RtEntityConfig — injeta o dropdown "Modelo de tarefa" na aba Assistência
+// da entidade, após "Modelo de problema". Salva via AJAX ao mudar.
+// =============================================================================
+(function () {
+    function init() {
+        var data = document.getElementById('rt-entity-tpl-data');
+        if (!data || data._rtEntityInjected) { return; }
+
+        // Procura a linha de "Modelo de problema" pelo select nativo
+        var problemSel = document.querySelector('select[name="problemtemplates_id"]');
+        if (!problemSel) {
+            // Q2: informa se o ponto de ancoragem não existir nesta versão do GLPI
+            console.warn('[RefactoryTools] RtEntityConfig: select[name="problemtemplates_id"] não encontrado — injeção do modelo de tarefa ignorada');
+            return;
+        }
+
+        // Sobe na árvore até encontrar o container de linha (.row ou .mb-2 etc.)
+        var row = problemSel.closest('.row') || problemSel.closest('tr') || problemSel.parentNode;
+        if (!row) {
+            // Q3: diagnóstico quando o container de linha não for encontrado
+            console.warn('[RefactoryTools] RtEntityConfig: container de linha do "problemtemplates_id" não encontrado — injeção ignorada');
+            return;
+        }
+
+        var entitiesId = data.getAttribute('data-entities-id');
+        var label      = data.getAttribute('data-label') || 'Modelo de tarefa';
+        var ajaxUrl    = data.getAttribute('data-ajax-url');
+
+        // Clona a linha do "Modelo de problema" para manter o mesmo layout
+        var newRow = row.cloneNode(true);
+
+        // Atualiza o label da nova linha
+        var labelEl = newRow.querySelector('label') || newRow.querySelector('.col-xxl-5, .col-form-label, td:first-child');
+        if (labelEl) { labelEl.textContent = label; }
+
+        // Substitui o conteúdo do select pelo nosso dropdown
+        var selWrapper = newRow.querySelector('select') ? newRow.querySelector('select').parentNode : null;
+        if (!selWrapper) { selWrapper = newRow.querySelector('.col-xxl-7, td:last-child') || newRow; }
+
+        // Move o dropdown escondido para o wrapper
+        var dropdownContent = data.cloneNode(true);
+        dropdownContent.style.display = '';
+        selWrapper.innerHTML = '';
+        selWrapper.appendChild(dropdownContent);
+
+        // Remove links de info (ícone i) e + que a linha clonada pode ter
+        newRow.querySelectorAll('.btn-sm[href], a.btn').forEach(function (a) { a.remove(); });
+
+        // Insere depois do row do "Modelo de problema"
+        row.parentNode.insertBefore(newRow, row.nextSibling);
+        data._rtEntityInjected = true;
+
+        // Auto-save ao mudar o select
+        var ourSelect = newRow.querySelector('select[name="rt_task_completion_templates_id"]');
+
+        // B1: reinicializa Select2 no select clonado (GLPI usa Select2 nesses campos)
+        if (ourSelect && window.jQuery && jQuery.fn.select2) {
+            jQuery(ourSelect).select2({ width: '100%', dropdownAutoWidth: true });
+        }
+
+        if (ourSelect) {
+            ourSelect.addEventListener('change', function () {
+                // B3: CSRF obrigatório — aborta se token não encontrado
+                var csrfEl = document.querySelector('input[name="_glpi_csrf_token"]');
+                if (!csrfEl || !csrfEl.value) {
+                    console.error('[RefactoryTools] RtEntityConfig: CSRF token não encontrado — save abortado');
+                    return;
+                }
+                var fd = new URLSearchParams({
+                    action:                       'save',
+                    entities_id:                  entitiesId,
+                    task_completion_templates_id: ourSelect.value,
+                    _glpi_csrf_token:             csrfEl.value,
+                });
+                fetch(ajaxUrl, {
+                    method:  'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body:    fd.toString(),
+                }).then(function (r) { return r.json(); })
+                  .then(function (d) {
+                      if (!d.success) { console.error('[RefactoryTools] entity template save failed'); }
+                  })
+                  .catch(function (e) { console.error('[RefactoryTools] entity template save error', e); });
+            });
+        }
+    }
+
+    // Inicializa assim que o DOM estiver pronto
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+    // Retry para o caso de GLPI carregar o form via AJAX
+    setTimeout(init, 600);
+    setTimeout(init, 1800);
+}());

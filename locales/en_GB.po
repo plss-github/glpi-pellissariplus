@@ -1168,3 +1168,150 @@ msgstr "On"
 #: templates/entity_config.html.twig
 msgid "Off"
 msgstr "Off"
+
+msgid "Conclude task"
+msgstr "Conclude task"
+
+msgid "Time spent"
+msgstr "Time spent"
+
+msgid "Hours"
+msgstr "Hours"
+
+msgid "Min"
+msgstr "Min"
+
+msgid "Completion note"
+msgstr "Completion note"
+
+msgid "Describe what was done (optional)"
+msgstr "Describe what was done (optional)"
+
+msgid "Mark as done"
+msgstr "Mark as done"
+
+msgid "Task completed."
+msgstr "Task completed."
+
+msgid "Task not found."
+msgstr "Task not found."
+
+msgid "Could not update the task."
+msgstr "Could not update the task."
+
+msgid "Access denied."
+msgstr "Access denied."
+
+msgid "This task category requires a file attachment to be concluded."
+msgstr "This task category requires a file attachment to be concluded."
+
+msgid "Task rules"
+msgstr "Task rules"
+
+msgid "Mandatory attachment by task category"
+msgstr "Mandatory attachment by task category"
+
+msgid "When enabled, the user must attach a file to the task before marking it as done."
+msgstr "When enabled, the user must attach a file to the task before marking it as done."
+
+msgid "No task categories found. Create them in Setup > Dropdowns > Task categories."
+msgstr "No task categories found. Create them in Setup > Dropdowns > Task categories."
+
+msgid "Require attachment to conclude"
+msgstr "Require attachment to conclude"
+
+msgid "To do"
+msgstr "To do"
+
+msgid "Done"
+msgstr "Done"
+
+msgid "Information"
+msgstr "Information"
+
+msgid "Conclude"
+msgstr "Conclude"
+
+msgid "Reopen"
+msgstr "Reopen"
+
+msgid "Completion date"
+msgstr "Completion date"
+
+msgid "optional"
+msgstr "optional"
+
+msgid "Attachment"
+msgstr "Attachment"
+
+msgid "Drag and drop file here, or"
+msgstr "Drag and drop file here, or"
+
+msgid "Choose file"
+msgstr "Choose file"
+
+msgid "No file selected"
+msgstr "No file selected"
+
+msgid "The completion note is required."
+msgstr "The completion note is required."
+
+msgid "Time spent is required."
+msgstr "Time spent is required."
+
+msgid "An attachment is required."
+msgstr "An attachment is required."
+
+msgid "Could not complete the task. Please try again."
+msgstr "Could not complete the task. Please try again."
+
+msgid "Network error. Please check your connection and try again."
+msgstr "Network error. Please check your connection and try again."
+
+msgid "Delete this task? This cannot be undone."
+msgstr "Delete this task? This cannot be undone."
+
+msgid "Record time spent and any notes"
+msgstr "Record time spent and any notes"
+
+msgid "Describe what was done"
+msgstr "Describe what was done"
+
+msgid "h"
+msgstr "h"
+
+msgid "min"
+msgstr "min"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Task completion template"
+msgstr "Task completion template"
+
+msgid "Task completion templates"
+msgstr "Task completion templates"
+
+msgid "Note required"
+msgstr "Note required"
+
+msgid "Attachment required"
+msgstr "Attachment required"
+
+msgid "Time spent required"
+msgstr "Time spent required"
+
+msgid "No template (all fields optional)"
+msgstr "No template (all fields optional)"
+
+msgid "Configuration saved."
+msgstr "Configuration saved."
+
+msgid "Default task template"
+msgstr "Default task template"
+
+msgid "Choose the default completion template for tasks in this entity. The template defines which fields are required when concluding a task."
+msgstr "Choose the default completion template for tasks in this entity. The template defines which fields are required when concluding a task."
+
+msgid "Task completion template"
+msgstr "Task completion template"

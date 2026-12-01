@@ -15,6 +15,7 @@ use Html;
 use Session;
 use Glpi\Application\View\TemplateRenderer;
 use GlpiPlugin\Refactorytools\PluginConfig;
+use GlpiPlugin\Refactorytools\TaskCompletionTemplate;
 
 class EntityConfig extends CommonGLPI
 {
@@ -62,13 +63,24 @@ class EntityConfig extends CommonGLPI
 
         $current       = self::loadForEntity($entities_id);
         $parent_values = self::resolveParentValues($entities_id);
+        $template_id   = self::getTaskCompletionTemplateId($entities_id);
+
+        // 'display' => false retorna a string em vez de fazer echo
+        $template_dropdown = TaskCompletionTemplate::dropdown([
+            'name'       => 'task_completion_templates_id',
+            'value'      => $template_id,
+            'display'    => false,
+            'emptylabel' => __('No template (all fields optional)', 'refactorytools'),
+        ]);
 
         TemplateRenderer::getInstance()->display('@refactorytools/entity_config.html.twig', [
-            'entities_id'   => $entities_id,
-            'current'       => $current,
-            'parent_values' => $parent_values,
-            'features'      => PluginConfig::getFeatureCards(),
-            'csrf'          => Session::getNewCSRFToken(),
+            'entities_id'        => $entities_id,
+            'current'            => $current,
+            'parent_values'      => $parent_values,
+            'features'           => PluginConfig::getFeatureCards(),
+            'csrf'               => Session::getNewCSRFToken(),
+            'template_id'        => $template_id,
+            'template_dropdown'  => $template_dropdown,
         ]);
     }
 
@@ -190,6 +202,97 @@ class EntityConfig extends CommonGLPI
     }
 
     /**
+     * Disparado pelo hook POST_SHOW_ITEM para a entidade.
+     * Injeta um bloco oculto com o dropdown de modelo de tarefa; o JS o move
+     * para dentro da seção "Configuração dos padrões" da aba Assistência.
+     *
+     * @param array{item: object, options: array} $params
+     */
+    public static function postShowItem(array $params): void
+    {
+        $item = $params['item'] ?? null;
+        if (!($item instanceof \Entity)) {
+            return;
+        }
+        if (!Session::haveRight('config', \UPDATE)) {
+            return;
+        }
+
+        $entities_id = (int) $item->getID();
+        $template_id = self::getTaskCompletionTemplateId($entities_id);
+        $label       = htmlescape(__('Default task template', 'refactorytools'));
+        $ajax_url    = htmlescape(
+            ($GLOBALS['CFG_GLPI']['root_doc'] ?? '') . '/plugins/refactorytools/ajax/entity_task_template.php'
+        );
+
+        echo '<div id="rt-entity-tpl-data"'
+            . ' data-entities-id="' . $entities_id . '"'
+            . ' data-label="' . $label . '"'
+            . ' data-ajax-url="' . $ajax_url . '"'
+            . ' style="display:none">';
+        // 'display' => false retorna a string em vez de fazer echo
+        echo TaskCompletionTemplate::dropdown([
+            'name'       => 'rt_task_completion_templates_id',
+            'value'      => $template_id,
+            'display'    => false,
+            'emptylabel' => htmlescape(__('No template (all fields optional)', 'refactorytools')),
+        ]);
+        echo '</div>';
+    }
+
+    /**
+     * Salva apenas o task_completion_templates_id para uma entidade.
+     */
+    public static function saveTaskTemplate(int $entities_id, int $template_id): bool
+    {
+        global $DB;
+
+        if (!$DB->tableExists(self::TABLE)) {
+            return false;
+        }
+
+        $exists = (int) $DB->request([
+            'COUNT' => 'cpt',
+            'FROM'  => self::TABLE,
+            'WHERE' => ['entities_id' => $entities_id],
+        ])->current()['cpt'];
+
+        if ($exists > 0) {
+            $ok = $DB->update(self::TABLE, ['task_completion_templates_id' => $template_id], ['entities_id' => $entities_id]);
+        } else {
+            $ok = $DB->insert(self::TABLE, ['entities_id' => $entities_id, 'task_completion_templates_id' => $template_id]);
+        }
+
+        return (bool) $ok;
+    }
+
+    /**
+     * Retorna o task_completion_templates_id definido para uma entidade (sem herança).
+     */
+    public static function getTaskCompletionTemplateId(int $entities_id): int
+    {
+        global $DB;
+
+        if (!$DB->tableExists(self::TABLE)) {
+            return 0;
+        }
+
+        // coluna pode não existir se a migration ainda não rodou
+        if (!$DB->fieldExists(self::TABLE, 'task_completion_templates_id')) {
+            return 0;
+        }
+
+        $row = $DB->request([
+            'SELECT' => ['task_completion_templates_id'],
+            'FROM'   => self::TABLE,
+            'WHERE'  => ['entities_id' => $entities_id],
+            'LIMIT'  => 1,
+        ])->current();
+
+        return (int) ($row['task_completion_templates_id'] ?? 0);
+    }
+
+    /**
      * Valor efetivo de uma única feature para uma entidade.
      */
     public static function getForEntity(string $key, int $entities_id): string
@@ -224,6 +327,10 @@ class EntityConfig extends CommonGLPI
             }
         }
 
+        if ($DB->fieldExists(self::TABLE, 'task_completion_templates_id')) {
+            $row['task_completion_templates_id'] = (int) ($input['task_completion_templates_id'] ?? 0);
+        }
+
         $exists = $DB->request([
             'COUNT' => 'cpt',
             'FROM'  => self::TABLE,
@@ -252,8 +359,10 @@ class EntityConfig extends CommonGLPI
                 `entities_id` int {$sign} NOT NULL,
                 `feature_planning` tinyint(1) NULL DEFAULT NULL,
                 `feature_reservations` tinyint(1) NULL DEFAULT NULL,
+                `task_completion_templates_id` int {$sign} NOT NULL DEFAULT 0,
                 PRIMARY KEY (`id`),
-                UNIQUE KEY `entities_id` (`entities_id`)
+                UNIQUE KEY `entities_id` (`entities_id`),
+                KEY `task_completion_templates_id` (`task_completion_templates_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC");
         }
     }

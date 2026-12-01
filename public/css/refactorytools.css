@@ -1250,3 +1250,259 @@
     color: #fff !important;
     opacity: 0.85;
 }
+
+/* --------------------------------------------------------------------- */
+/* Task card enhancements                                                 */
+/* --------------------------------------------------------------------- */
+
+/* Checkbox nativa e botão 3-pontos substituídos pela barra do plugin.
+   Dois seletores por tipo: via classe Twig ({{ itiltype }}) e via data-itemtype. */
+.timeline-item.TicketTask  .todo-list-state,
+.timeline-item.ChangeTask  .todo-list-state,
+.timeline-item.ProblemTask .todo-list-state,
+.timeline-item[data-itemtype="TicketTask"]  .todo-list-state,
+.timeline-item[data-itemtype="ChangeTask"]  .todo-list-state,
+.timeline-item[data-itemtype="ProblemTask"] .todo-list-state,
+.timeline-item.TicketTask  .timeline-more-actions,
+.timeline-item.ChangeTask  .timeline-more-actions,
+.timeline-item.ProblemTask .timeline-more-actions,
+.timeline-item[data-itemtype="TicketTask"]  .timeline-more-actions,
+.timeline-item[data-itemtype="ChangeTask"]  .timeline-more-actions,
+.timeline-item[data-itemtype="ProblemTask"] .timeline-more-actions {
+    display: none !important;
+}
+
+/* ---- Estado padrão da barra: abaixo do card (antes do JS reposicionar) ---- */
+
+.rt-task-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+}
+
+/* Quando o JS não conseguiu mover para o header (fallback) */
+.rt-task-actions--fallback {
+    padding: 4px 8px;
+    border-top: 1px solid rgba(var(--tblr-border-color-rgb, 0, 0, 0), .12);
+    margin-top: 2px;
+}
+
+/* ---- Estado após reposicionamento JS: dentro de .timeline-item-buttons ---- */
+
+.timeline-item-buttons .rt-task-actions {
+    /* Separa visualmente dos botões do GLPI que ficarem à direita */
+    padding-right: 6px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(var(--tblr-border-color-rgb, 0, 0, 0), .15);
+}
+
+/* ---- Elementos internos ---- */
+
+/* Separador vertical entre grupos de botões */
+.rt-task-sep {
+    display: inline-block;
+    width: 1px;
+    height: 18px;
+    background: rgba(var(--tblr-border-color-rgb, 0, 0, 0), .2);
+    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+/* Badge de estado */
+.rt-task-badge {
+    font-size: .68rem;
+    font-weight: 600;
+    padding: .2em .5em;
+    border-radius: .3rem;
+    white-space: nowrap;
+    letter-spacing: .025em;
+    line-height: 1.4;
+}
+
+/* Botões compactos (lápis, lixeira, concluir) */
+.rt-task-actions .btn {
+    padding: .15rem .38rem;
+    font-size: .78rem;
+    line-height: 1.4;
+}
+
+.rt-task-actions .btn i {
+    font-size: .88rem;
+    vertical-align: middle;
+}
+
+/* ---- Dark mode (task bar) ---- */
+
+@media (prefers-color-scheme: dark) {
+    .rt-task-sep,
+    .timeline-item-buttons .rt-task-actions {
+        border-color: rgba(255, 255, 255, .18);
+    }
+}
+
+/* ================================================================
+   Modal de conclusão de tarefa
+   ================================================================ */
+
+/* Campo container */
+.rt-cm-field {
+    margin-bottom: 1rem;
+}
+
+/* Linha de label: ícone + rótulo + badge de obrigatoriedade */
+.rt-cm-label-row {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--tblr-secondary);
+    margin-bottom: .4rem;
+}
+
+.rt-cm-label-row i {
+    font-size: .88rem;
+    opacity: .75;
+}
+
+/* Tempo */
+.rt-time-row {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.rt-time-input {
+    width: 72px !important;
+    max-width: 72px;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.rt-time-unit-label {
+    font-size: .82rem;
+    color: var(--tblr-secondary);
+    min-width: 1.5rem;
+}
+
+/* Upload zone — cartão grande, amigável para toque */
+.rt-upload-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    padding: 1.5rem 1rem;
+    border: 2px dashed rgba(var(--tblr-border-color-rgb, 0, 0, 0), .25);
+    border-radius: .5rem;
+    background: rgba(var(--tblr-secondary-rgb), .03);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    text-align: center;
+    min-height: 120px;
+}
+
+.rt-upload-zone:hover {
+    border-color: var(--tblr-primary);
+    background: rgba(var(--tblr-primary-rgb), .04);
+}
+
+.rt-upload-zone.rt-drag-over {
+    border-color: var(--tblr-primary);
+    background: rgba(var(--tblr-primary-rgb), .08);
+    border-style: solid;
+}
+
+/* Ícone grande */
+.rt-upload-big-icon {
+    font-size: 2.2rem;
+    color: var(--tblr-secondary);
+    line-height: 1;
+    display: block;
+}
+
+.rt-upload-hint-text {
+    font-size: .9rem;
+    color: var(--tblr-secondary);
+    font-weight: 500;
+}
+
+.rt-upload-sub-text {
+    font-size: .78rem;
+    color: var(--tblr-secondary);
+    opacity: .7;
+}
+
+/* Estado idle: visível por padrão */
+.rt-upload-idle-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+}
+
+/* Estado com arquivo: oculto por padrão */
+.rt-upload-done-state {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+}
+
+/* Troca de estado via :has() (suportado desde Chrome 105 / Firefox 121 / Safari 15.4) */
+.rt-upload-zone:has(.rt-file-name-text.rt-has-file) .rt-upload-idle-state {
+    display: none;
+}
+
+.rt-upload-zone:has(.rt-file-name-text.rt-has-file) .rt-upload-done-state {
+    display: flex;
+}
+
+.rt-upload-zone:has(.rt-file-name-text.rt-has-file) {
+    border-color: var(--tblr-success);
+    border-style: solid;
+    background: rgba(var(--tblr-success-rgb), .04);
+}
+
+.rt-file-name-text {
+    font-size: .88rem;
+    color: var(--tblr-success);
+    font-weight: 500;
+    word-break: break-all;
+}
+
+.rt-file-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Botão de submit */
+.rt-cm-submit {
+    min-width: 110px;
+}
+
+/* Dark mode */
+@media (prefers-color-scheme: dark) {
+    .rt-upload-zone {
+        border-color: rgba(255, 255, 255, .18);
+        background: rgba(0, 0, 0, .12);
+    }
+
+    .rt-upload-zone:hover,
+    .rt-upload-zone.rt-drag-over {
+        background: rgba(var(--tblr-primary-rgb), .1);
+    }
+
+    .rt-upload-zone:has(.rt-file-name-text.rt-has-file) {
+        background: rgba(var(--tblr-success-rgb), .08);
+    }
+}
+

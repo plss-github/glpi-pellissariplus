@@ -34,8 +34,11 @@ use GlpiPlugin\Refactorytools\PluginConfig;
 use GlpiPlugin\Refactorytools\ProfileRights;
 use GlpiPlugin\Refactorytools\ReservationMenu;
 use GlpiPlugin\Refactorytools\Share;
+use GlpiPlugin\Refactorytools\TaskCategoryConfig;
+use GlpiPlugin\Refactorytools\TaskCompletionTemplate;
+use GlpiPlugin\Refactorytools\TaskManager;
 
-define('PLUGIN_REFACTORYTOOLS_VERSION', '1.0.8');
+define('PLUGIN_REFACTORYTOOLS_VERSION', '2.0.0');
 
 // Alvo: GLPI 11.0.x. As assinaturas usadas aqui (Planning::$rightname,
 // CFG_GLPI['planning_types'], populatePlanning(), Html::requireJs('fullcalendar'))
@@ -67,6 +70,8 @@ function plugin_init_refactorytools(): void
     Plugin::registerClass(ProfileRights::class, ['addtabon' => Profile::class]);
     Plugin::registerClass(PluginConfig::class, ['addtabon' => Config::class]);
     Plugin::registerClass(Share::class);
+    Plugin::registerClass(TaskCompletionTemplate::class);
+    Plugin::registerClass(TaskCategoryConfig::class, ['addtabon' => TaskCategory::class]);
     Plugin::registerClass(EntityConfig::class, ['addtabon' => Entity::class]);
 
     // Notificação por e-mail quando alguém grava uma nota (ver
@@ -101,7 +106,10 @@ function plugin_init_refactorytools(): void
         Reservation::class => 'plugin_refactorytools_reservation_add',
     ];
     $PLUGIN_HOOKS[Hooks::ITEM_UPDATE]['refactorytools'] = [
-        Reservation::class => 'plugin_refactorytools_reservation_update',
+        Reservation::class    => 'plugin_refactorytools_reservation_update',
+        TicketTask::class     => [TaskManager::class, 'itemUpdated'],
+        ChangeTask::class     => [TaskManager::class, 'itemUpdated'],
+        ProblemTask::class    => [TaskManager::class, 'itemUpdated'],
     ];
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['refactorytools'] = [
         Reservation::class => 'plugin_refactorytools_reservation_purge',
@@ -110,6 +118,16 @@ function plugin_init_refactorytools(): void
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_ADD]['refactorytools'] = [
         Reservation::class => 'plugin_refactorytools_reservation_pre_add',
     ];
+
+    $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['refactorytools'] = [
+        TicketTask::class  => [TaskManager::class, 'preItemUpdate'],
+        ChangeTask::class  => [TaskManager::class, 'preItemUpdate'],
+        ProblemTask::class => [TaskManager::class, 'preItemUpdate'],
+    ];
+
+    // Injeta botões de ação (concluir, estado) em cada card de tarefa na timeline,
+    // e injeta o dropdown de modelo de tarefa no formulário de Entidade.
+    $PLUGIN_HOOKS[Hooks::POST_SHOW_ITEM]['refactorytools'] = 'plugin_refactorytools_post_show_item';
 
     // O GLPI só carrega o FullCalendar quando a lib está declarada em
     // $CFG_GLPI['javascript'][setor][item] (ver Html::header(), que também
@@ -153,6 +171,18 @@ function plugin_init_refactorytools(): void
  * @param array<string, mixed> $menu
  * @return array<string, mixed>
  */
+/**
+ * Dispatcher de POST_SHOW_ITEM: roteia para TaskManager (cards de tarefa)
+ * e para EntityConfig (injeção do dropdown na aba Assistência da entidade).
+ *
+ * @param array{item: object, options: array} $params
+ */
+function plugin_refactorytools_post_show_item(array $params): void
+{
+    TaskManager::postShowItem($params);
+    EntityConfig::postShowItem($params);
+}
+
 function plugin_refactorytools_redefine_menus(array $menu): array
 {
     $menu = Menu::redefineMenus($menu);

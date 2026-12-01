@@ -1,0 +1,96 @@
+{#
+ # RefactoryTools — configuração de regras de conclusão por categoria de tarefa.
+ # Exibido na aba "Regras de tarefas" em Configuração > Plugin.
+ #}
+
+<div class="card card-sm mb-3">
+    <div class="card-header">
+        <h4 class="card-title d-flex align-items-center gap-2 mb-0">
+            <i class="ti ti-checklist text-primary"></i>
+            {{ __('Mandatory attachment by task category', 'refactorytools') }}
+        </h4>
+        <p class="card-subtitle text-secondary mt-1">
+            {{ __('When enabled, the user must attach a file to the task before marking it as done.', 'refactorytools') }}
+        </p>
+    </div>
+</div>
+
+{% if categories is empty %}
+    <div class="alert alert-info">
+        <i class="ti ti-info-circle me-1"></i>
+        {{ __('No task categories found. Create them in Setup > Dropdowns > Task categories.', 'refactorytools') }}
+    </div>
+{% else %}
+    <div class="table-responsive">
+        <table class="table table-hover table-vcenter">
+            <thead>
+                <tr>
+                    <th>{{ __('Category', 'refactorytools') }}</th>
+                    <th class="text-center w-10">
+                        {{ __('Require attachment to conclude', 'refactorytools') }}
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for id, name in categories %}
+                    {% set cfg = configs[id] ?? {} %}
+                    {% set required = cfg.require_attachment_on_complete ?? false %}
+                    <tr>
+                        <td>
+                            <span class="d-flex align-items-center gap-2">
+                                <i class="ti ti-tag text-secondary"></i>
+                                {{ name | e }}
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <form method="post" action="">
+                                <input type="hidden" name="_rt_task_category_save" value="1">
+                                <input type="hidden" name="taskcategories_id" value="{{ id }}">
+                                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+                                <div class="form-check form-switch d-flex justify-content-center">
+                                    <input class="form-check-input rt-category-toggle"
+                                           type="checkbox"
+                                           name="require_attachment_on_complete"
+                                           value="1"
+                                           {{ required ? 'checked' : '' }}
+                                           style="cursor:pointer">
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}
+
+<script>
+(function () {
+    var url = (window.CFG_GLPI && CFG_GLPI.root_doc ? CFG_GLPI.root_doc : '')
+              + '/plugins/refactorytools/ajax/task_category_config.php';
+
+    function csrf() {
+        var el = document.querySelector('input[name="_glpi_csrf_token"]');
+        return el ? el.value : '';
+    }
+
+    document.querySelectorAll('.rt-category-toggle').forEach(function (toggle) {
+        toggle.addEventListener('change', function () {
+            var catId = this.closest('form').querySelector('[name="taskcategories_id"]').value;
+            var checked = this.checked;
+            var body = new URLSearchParams({
+                taskcategories_id: catId,
+                require_attachment_on_complete: checked ? '1' : '0',
+                _glpi_csrf_token: csrf(),
+            });
+            this.disabled = true;
+            var self = this;
+            fetch(url, { method: 'POST', body: body })
+                .then(function (r) { return r.json(); })
+                .then(function (res) { if (!res.success) self.checked = !checked; })
+                .catch(function () { self.checked = !checked; })
+                .finally(function () { self.disabled = false; });
+        });
+    });
+})();
+</script>

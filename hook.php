@@ -19,6 +19,9 @@ use GlpiPlugin\Refactorytools\ReservationHistoryCron;
 use GlpiPlugin\Refactorytools\Right;
 use GlpiPlugin\Refactorytools\Settings;
 use GlpiPlugin\Refactorytools\Share;
+use GlpiPlugin\Refactorytools\TaskCategoryConfig;
+use GlpiPlugin\Refactorytools\TaskCompletionTemplate;
+use GlpiPlugin\Refactorytools\TaskSequence;
 use GlpiPlugin\Refactorytools\UserColors;
 use GlpiPlugin\Refactorytools\VisitLink;
 
@@ -51,6 +54,9 @@ function plugin_refactorytools_install(): bool
     ReservationHistory::install($migration);
     ReservationBehalf::install($migration);
     EntityConfig::install($migration);
+    TaskCategoryConfig::install($migration);
+    TaskCompletionTemplate::install($migration);
+    TaskSequence::install($migration);
 
     $migration->executeMigration();
 
@@ -345,6 +351,9 @@ function plugin_refactorytools_uninstall(): bool
     ReservationHistory::uninstall();
     ReservationBehalf::uninstall();
     EntityConfig::uninstall();
+    TaskCategoryConfig::uninstall();
+    TaskCompletionTemplate::uninstall();
+    TaskSequence::uninstall();
 
     ProfileRight::deleteProfileRights([Right::NAME]);
 

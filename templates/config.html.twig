@@ -12,7 +12,10 @@
 
         <div class="card-header">
             <h3 class="card-title">
-                {{ section == 'reservations' ? __('Reservation configuration', 'refactorytools') : __('Plugin configuration', 'refactorytools') }}
+                {% if section == 'reservations' %}{{ __('Reservation configuration', 'refactorytools') }}
+                {% elseif section == 'tasks' %}{{ __('Task rules', 'refactorytools') }}
+                {% else %}{{ __('Plugin configuration', 'refactorytools') }}
+                {% endif %}
             </h3>
         </div>
 
@@ -31,11 +34,87 @@
                 </a>
             </li>
             {% endif %}
+            <li class="nav-item">
+                <a class="nav-link {{ section == 'tasks' ? 'active' : '' }}"
+                   href="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=tasks">
+                    <i class="ti ti-checklist me-1"></i>{{ __('Tasks', 'refactorytools') }}
+                </a>
+            </li>
         </ul>
 
         <div class="card-body">
 
-            {% if section != 'reservations' %}
+            {# ------------------------------------------------------------------ #}
+            {# Seção Tarefas                                                       #}
+            {# ------------------------------------------------------------------ #}
+            {% if section == 'tasks' %}
+
+                <div class="mb-3">
+                    <p class="text-secondary">
+                        <i class="ti ti-info-circle me-1"></i>
+                        {{ __('When enabled, the user must attach a file to the task before marking it as done.', 'refactorytools') }}
+                    </p>
+                </div>
+
+                {% if task_categories is empty %}
+                    <div class="alert alert-info">
+                        <i class="ti ti-info-circle me-1"></i>
+                        {{ __('No task categories found. Create them in Setup > Dropdowns > Task categories.', 'refactorytools') }}
+                    </div>
+                {% else %}
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('Category', 'refactorytools') }}</th>
+                                    <th class="text-center" style="width:200px">
+                                        {{ __('Require attachment to conclude', 'refactorytools') }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for id, name in task_categories %}
+                                    {% set cfg = task_configs[id] ?? {} %}
+                                    {% set required = cfg.require_attachment_on_complete ?? false %}
+                                    <tr>
+                                        <td>
+                                            <span class="d-flex align-items-center gap-2">
+                                                <i class="ti ti-tag text-secondary"></i>
+                                                {{ name | e }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            {# Formulário próprio por linha para submit imediato #}
+                                            <form method="post" action="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=tasks">
+                                                <input type="hidden" name="_rt_task_category_save" value="1">
+                                                <input type="hidden" name="taskcategories_id" value="{{ id }}">
+                                                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+                                                <div class="form-check form-switch d-flex justify-content-center m-0">
+                                                    <input class="form-check-input rt-category-toggle"
+                                                           type="checkbox"
+                                                           name="require_attachment_on_complete"
+                                                           value="1"
+                                                           {{ required ? 'checked' : '' }}
+                                                           style="cursor:pointer">
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <script>
+                    document.querySelectorAll('.rt-category-toggle').forEach(function (cb) {
+                        cb.addEventListener('change', function () { this.closest('form').submit(); });
+                    });
+                    </script>
+                {% endif %}
+
+            {# ------------------------------------------------------------------ #}
+            {# Seções Planning e Reservations                                      #}
+            {# ------------------------------------------------------------------ #}
+            {% elseif section != 'reservations' %}
             <h4 class="mb-2">{{ __('Team', 'refactorytools') }}</h4>
 
             <div class="mb-3">
@@ -149,7 +228,7 @@
             </div>
             {% endif %}
 
-            {% if section != 'reservations' %}
+            {% if section != 'reservations' and section != 'tasks' %}
             <hr>
 
             <h4 class="mb-2">{{ __('Screen', 'refactorytools') }}</h4>
@@ -342,11 +421,13 @@
 
         </div>
 
+        {% if section != 'tasks' %}
         <div class="card-footer text-end">
             <button type="submit" name="update" value="1" class="btn btn-primary">
                 {{ __('Save', 'refactorytools') }}
             </button>
         </div>
+        {% endif %}
     </form>
 </div>
 

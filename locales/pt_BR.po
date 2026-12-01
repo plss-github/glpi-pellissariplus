@@ -939,6 +939,127 @@ msgstr "Ativado"
 msgid "Off"
 msgstr "Desativado"
 
+#: templates/task_complete_modal.html.twig
+msgid "Conclude task"
+msgstr "Concluir tarefa"
+
+#: templates/task_complete_modal.html.twig
+msgid "Record time spent and any notes"
+msgstr "Registre o tempo gasto e observações"
+
+#: templates/task_complete_modal.html.twig
+msgid "Time spent"
+msgstr "Tempo gasto"
+
+#: templates/task_complete_modal.html.twig
+msgid "Hours"
+msgstr "Horas"
+
+#: templates/task_complete_modal.html.twig
+msgid "h"
+msgstr "h"
+
+#: templates/task_complete_modal.html.twig
+msgid "min"
+msgstr "min"
+
+#: templates/task_complete_modal.html.twig
+msgid "Completion note"
+msgstr "Nota de conclusão"
+
+#: templates/task_complete_modal.html.twig
+msgid "optional"
+msgstr "opcional"
+
+#: templates/task_complete_modal.html.twig
+msgid "Describe what was done"
+msgstr "Descreva o que foi feito"
+
+#: templates/task_complete_modal.html.twig
+msgid "Attachment"
+msgstr "Anexo"
+
+#: templates/task_complete_modal.html.twig
+msgid "Drag and drop file here, or"
+msgstr "Arraste e solte o arquivo aqui, ou"
+
+#: templates/task_complete_modal.html.twig
+msgid "Choose file"
+msgstr "Escolher arquivo"
+
+#: templates/task_complete_modal.html.twig
+msgid "No file selected"
+msgstr "Nenhum arquivo selecionado"
+
+#: templates/task_complete_modal.html.twig
+msgid "The completion note is required."
+msgstr "A nota de conclusão é obrigatória."
+
+#: templates/task_complete_modal.html.twig
+msgid "Time spent is required."
+msgstr "O tempo gasto é obrigatório."
+
+#: templates/task_complete_modal.html.twig
+msgid "An attachment is required."
+msgstr "O anexo é obrigatório."
+
+msgid "Could not complete the task. Please try again."
+msgstr "Não foi possível concluir a tarefa. Tente novamente."
+
+msgid "Network error. Please check your connection and try again."
+msgstr "Erro de rede. Verifique sua conexão e tente novamente."
+
+msgid "Delete this task? This cannot be undone."
+msgstr "Excluir esta tarefa? Esta ação não pode ser desfeita."
+
+#: templates/task_complete_modal.html.twig
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: templates/task_complete_modal.html.twig
+msgid "Conclude"
+msgstr "Concluir"
+
+#: templates/entity_config.html.twig
+msgid "Task completion template"
+msgstr "Modelo de conclusão de tarefa"
+
+#: templates/entity_config.html.twig
+msgid "Choose the default completion template for tasks in this entity. The template defines which fields are required when concluding a task."
+msgstr "Escolha o modelo de conclusão padrão para tarefas nesta entidade. O modelo define quais campos são obrigatórios ao concluir uma tarefa."
+
+#: templates/entity_config.html.twig
+msgid "Default task template"
+msgstr "Modelo de tarefa padrão"
+
+#: src/TaskCompletionTemplate.php
+msgid "Task completion template"
+msgstr "Modelo de conclusão de tarefa"
+
+#: src/TaskCompletionTemplate.php
+msgid "Task completion templates"
+msgstr "Modelos de conclusão de tarefa"
+
+#: src/TaskCompletionTemplate.php
+msgid "Note required"
+msgstr "Nota obrigatória"
+
+#: src/TaskCompletionTemplate.php
+msgid "Attachment required"
+msgstr "Anexo obrigatório"
+
+#: src/TaskCompletionTemplate.php
+msgid "Time spent required"
+msgstr "Tempo gasto obrigatório"
+
+#: src/EntityConfig.php
+msgid "No template (all fields optional)"
+msgstr "Sem modelo (todos os campos opcionais)"
+
+#: src/EntityConfig.php
+msgid "Configuration saved."
+msgstr "Configuração salva."
+
 #~ msgid "My requested ticket"
 #~ msgstr "Meu chamado como requerente"
 
@@ -1187,6 +1308,81 @@ msgstr "Justificativa"
 
 msgid "Asset type"
 msgstr "Tipo de ativo"
+
+msgid "Conclude task"
+msgstr "Concluir tarefa"
+
+msgid "Time spent"
+msgstr "Tempo gasto"
+
+msgid "Hours"
+msgstr "Horas"
+
+msgid "Min"
+msgstr "Min"
+
+msgid "Completion note"
+msgstr "Nota de conclusão"
+
+msgid "Describe what was done (optional)"
+msgstr "Descreva o que foi feito (opcional)"
+
+msgid "Mark as done"
+msgstr "Marcar como concluída"
+
+msgid "Task completed."
+msgstr "Tarefa concluída."
+
+msgid "Task not found."
+msgstr "Tarefa não encontrada."
+
+msgid "Could not update the task."
+msgstr "Não foi possível atualizar a tarefa."
+
+msgid "Access denied."
+msgstr "Acesso negado."
+
+msgid "This task category requires a file attachment to be concluded."
+msgstr "Esta categoria de tarefa exige um anexo antes de concluir."
+
+msgid "Task rules"
+msgstr "Regras de tarefas"
+
+msgid "Mandatory attachment by task category"
+msgstr "Anexo obrigatório por categoria de tarefa"
+
+msgid "When enabled, the user must attach a file to the task before marking it as done."
+msgstr "Quando ativo, o usuário deve anexar um arquivo à tarefa antes de marcá-la como concluída."
+
+msgid "No task categories found. Create them in Setup > Dropdowns > Task categories."
+msgstr "Nenhuma categoria de tarefa encontrada. Crie em Configuração > Menus suspensos > Categorias de tarefas."
+
+msgid "Require attachment to conclude"
+msgstr "Exigir anexo para concluir"
+
+msgid "To do"
+msgstr "A fazer"
+
+msgid "Done"
+msgstr "Concluída"
+
+msgid "Information"
+msgstr "Informação"
+
+msgid "Conclude"
+msgstr "Concluir"
+
+msgid "Reopen"
+msgstr "Reabrir"
+
+msgid "Completion date"
+msgstr "Data de conclusão"
+
+msgid "optional"
+msgstr "opcional"
+
+msgid "Attachment"
+msgstr "Anexo"
 
 #~ msgid "Upcoming"
 #~ msgstr "Próximas"

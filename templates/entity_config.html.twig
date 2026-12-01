@@ -16,6 +16,31 @@
         </div>
 
         <div class="card-body">
+
+            {# ------------------------------------------------------------------ #}
+            {# Modelo de conclusão de tarefa                                       #}
+            {# ------------------------------------------------------------------ #}
+            <div class="mb-4">
+                <h4 class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                    <i class="ti ti-clipboard-check text-primary"></i>
+                    {{ __('Task completion template', 'refactorytools') }}
+                </h4>
+                <p class="text-muted small mb-3">
+                    <i class="ti ti-info-circle me-1"></i>
+                    {{ __('Choose the default completion template for tasks in this entity. The template defines which fields are required when concluding a task.', 'refactorytools') }}
+                </p>
+                <div class="row g-3 align-items-center">
+                    <div class="col-auto">
+                        <label class="col-form-label fw-semibold">
+                            {{ __('Default task template', 'refactorytools') }}
+                        </label>
+                    </div>
+                    <div class="col">
+                        {# Q4: | raw é seguro — template_dropdown vem do renderer GLPI (Dropdown::show), não de entrada de usuário #}
+                        {{ template_dropdown | raw }}
+                    </div>
+                </div>
+            </div>
             <p class="text-muted small mb-3">
                 {{ __('Features disabled globally are not shown. Toggle "inherit" to follow the parent entity setting.', 'refactorytools') }}
             </p>
