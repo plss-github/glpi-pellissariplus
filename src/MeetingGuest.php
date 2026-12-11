@@ -1,20 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Convidados de uma Reunião (`PlanningExternalEvent` com categoria
- * "Reunião"), além do que o próprio core já resolve.
- *
- * O core JÁ espelha o compromisso na agenda de cada convidado sozinho —
- * `users_id_guests` é um campo nativo de `PlanningExternalEvent`
- * (`Glpi\Features\PlanningEvent::populatePlanning()` inclui o convidado no
- * filtro `who`). Esta tabela não duplica isso: ela só guarda o que o core
- * não tem — se a presença de CADA convidado é obrigatória ou opcional, e se
- * ele já respondeu (aceitou/recusou).
- */
+/** Convidados de uma Reunião (`PlanningExternalEvent` com categoria "Reunião"), além do que o próprio core já resolve. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use DBConnection;
 use Migration;
@@ -28,7 +16,7 @@ final class MeetingGuest
 
     public static function getTable(): string
     {
-        return 'glpi_plugin_refactorytools_meeting_guests';
+        return 'glpi_plugin_pellissariplus_meeting_guests';
     }
 
     public static function install(Migration $migration): void
@@ -69,10 +57,7 @@ final class MeetingGuest
     }
 
     /**
-     * Grava a lista de convidados de uma reunião recém-criada — chamado uma
-     * vez, na criação, nunca linha a linha. `$mandatory_ids`/`$optional_ids`
-     * não precisam ser disjuntos: quem aparece nos dois é gravado como
-     * obrigatório (a opção mais forte vence).
+     * Grava a lista de convidados de uma reunião recém-criada.
      *
      * @param array<int, int|string> $mandatory_ids
      * @param array<int, int|string> $optional_ids
@@ -100,8 +85,7 @@ final class MeetingGuest
     }
 
     /**
-     * Convidados de cada reunião já presente numa resposta — uma consulta
-     * só, nunca uma por evento.
+     * Convidados de cada reunião já presente numa resposta.
      *
      * @param array<int, int> $items_ids
      * @return array<int, array<int, array{users_id: int, name: string, mandatory: bool, status: string}>> items_id => lista de convidados
@@ -129,11 +113,7 @@ final class MeetingGuest
         return $out;
     }
 
-    /**
-     * Resposta do PRÓPRIO convidado — nunca de quem organizou a reunião por
-     * ele. `$items_id` + o id de quem está logado precisam bater com uma
-     * linha existente, senão não há o que responder.
-     */
+    /** Resposta do PRÓPRIO convidado — nunca de quem organizou a reunião por ele. `$items_id` + o id de quem está logado precisam bater com uma linha existente, senão não há o que responder. */
     public static function respond(int $items_id, string $status): bool
     {
         if (!in_array($status, [self::STATUS_ACCEPTED, self::STATUS_DECLINED], true)) {

@@ -1,17 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Ordem das colunas de SITUAÇÃO no Kanban do Planejamento, por USUÁRIO.
- *
- * `Planning::INFO/TODO/DONE` valem 0/1/2 — a ordem padrão da tela
- * (A fazer, Informação, Concluído) é [1, 0, 2]. Arrastar o cabeçalho de uma
- * coluna no cliente só muda a APRESENTAÇÃO; esta classe só guarda essa
- * preferência, não decide o que cada estado significa.
- */
+/** Ordem das colunas de SITUAÇÃO no Kanban do Planejamento, por USUÁRIO. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use DBConnection;
 use Migration;
@@ -23,7 +14,7 @@ final class KanbanPrefs
 
     private static function getTable(): string
     {
-        return 'glpi_plugin_refactorytools_kanban_prefs';
+        return 'glpi_plugin_pellissariplus_kanban_prefs';
     }
 
     /** @return array<int, int> */
@@ -82,9 +73,7 @@ final class KanbanPrefs
     }
 
     /**
-     * Só aceita uma permutação exata dos 3 estados conhecidos — qualquer
-     * outra coisa (valor cru de outra versão, entrada manipulada) cai no
-     * default em vez de desenhar colunas a menos ou duplicadas.
+     * Só aceita uma permutação exata dos 3 estados conhecidos.
      *
      * @return array<int, int>|null
      */
@@ -112,9 +101,6 @@ final class KanbanPrefs
 
         $table = self::getTable();
 
-        // Rename do plugin (planner -> refactorytools): a tabela de uma
-        // instalação antiga só precisa mudar de nome, os dados continuam
-        // válidos como estão.
         $old_table = 'glpi_plugin_planner_kanban_prefs';
         if (!$DB->tableExists($table) && $DB->tableExists($old_table)) {
             $DB->doQuery("RENAME TABLE `{$old_table}` TO `{$table}`");

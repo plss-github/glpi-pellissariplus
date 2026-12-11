@@ -5,3 +5,7 @@
 
 # Catalogos compilados sao binarios: normalizar quebra de linha corromperia.
 *.mo binary
+
+# Arquivos de configuração do git não entram no pacote (git archive).
+.gitignore     export-ignore
+.gitattributes export-ignore

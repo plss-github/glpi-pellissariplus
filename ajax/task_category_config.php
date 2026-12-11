@@ -1,21 +1,19 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * AJAX — salva configuração de regra de conclusão por categoria de tarefa.
- *
- * POST  taskcategories_id + require_attachment_on_complete (0|1)
- */
+/** Refactory */
 
-use GlpiPlugin\Refactorytools\TaskCategoryConfig;
+use GlpiPlugin\Pellissariplus\TaskCategoryConfig;
+use GlpiPlugin\Pellissariplus\Right;
 
 Session::checkLoginUser();
-Session::checkRight('config', UPDATE);
-
-// CSRF validado pelo CheckCsrfListener do kernel antes deste arquivo ser incluído.
 
 header('Content-Type: application/json');
+
+if (!Right::canManageTaskSettings()) {
+    http_response_code(403);
+    echo json_encode(['success' => false]);
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);

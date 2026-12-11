@@ -14,3 +14,15 @@
 # Gerado por tools/update_locales.sh e removido no fim da execucao;
 # so aparece aqui se o script for interrompido no meio.
 /.locales-shadow/
+
+# Fora do repositório: só vai o necessário para o plugin rodar no GLPI.
+# Ferramentas, fontes de tradução, histórico de mudanças e automação
+# continuam no disco de quem desenvolve.
+/.claude/
+/.github/
+/tools/
+/CHANGELOG.md
+/composer.json
+/locales/*.po
+/locales/*.pot
+/locales/.gitkeep

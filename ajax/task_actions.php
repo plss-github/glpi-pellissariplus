@@ -1,111 +1,67 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * AJAX — ações de tarefa (concluir, etc.).
- *
- * ?action=complete   POST  conclui a tarefa com tempo + nota
- * ?action=get_info   GET   retorna JSON com state e permissões
- */
+/** AJAX — ações de tarefa. Roteador FINO (padrão Project Flow): valida entrada, método e carrega a tarefa; toda a lógica vive em TaskActionService. */
 
-use GlpiPlugin\Refactorytools\TaskManager;
+use GlpiPlugin\Pellissariplus\Service\TaskActionService;
+use GlpiPlugin\Pellissariplus\Support\Ajax;
+use GlpiPlugin\Pellissariplus\TaskManager;
 
 Session::checkLoginUser();
 
-// CSRF validado pelo CheckCsrfListener do kernel antes deste arquivo ser incluído.
+try {
+    $input    = Ajax::input();
+    $action   = (string) ($input['action']   ?? $_GET['action']   ?? '');
+    $itemtype = (string) ($input['itemtype']  ?? $_GET['itemtype'] ?? '');
+    $items_id = (int)     ($input['items_id'] ?? $_GET['items_id'] ?? 0);
 
-header('Content-Type: application/json');
+    if (!in_array($itemtype, TaskManager::getTaskTypes(), true) || $items_id <= 0) {
+        Ajax::json(false, ['message' => 'Invalid params.'], 400);
+    }
 
-$action   = (string) ($_POST['action']   ?? $_GET['action']   ?? '');
-$itemtype = (string) ($_POST['itemtype'] ?? $_GET['itemtype'] ?? '');
-$items_id = (int)   ($_POST['items_id']  ?? $_GET['items_id']  ?? 0);
+    /** @var \TicketTask|\ChangeTask|\ProblemTask $task */
+    $task = new $itemtype();
+    if (!$task->getFromDB($items_id)) {
+        Ajax::json(false, ['message' => 'Task not found.'], 404);
+    }
 
-if (!in_array($itemtype, TaskManager::getTaskTypes(), true) || $items_id <= 0) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Invalid params.']);
-    exit;
-}
+    $service = new TaskActionService();
 
-/** @var \TicketTask|\ChangeTask|\ProblemTask $task */
-$task = new $itemtype();
-if (!$task->getFromDB($items_id)) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'Task not found.']);
-    exit;
-}
+    switch ($action) {
+        case 'complete':
+            Ajax::requirePost();
+            Ajax::respond($service->complete($task, $input, $_FILES));
 
-switch ($action) {
+        case 'reopen':
+            Ajax::requirePost();
+            Ajax::respond($service->reopen($task));
 
-    case 'complete':
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            http_response_code(405);
-            echo json_encode(['success' => false, 'message' => 'POST required.']);
-            exit;
-        }
-        $result = TaskManager::completeTask($itemtype, $items_id, $_POST, $_FILES);
-        echo json_encode($result);
-        break;
+        case 'plan':
+            Ajax::requirePost();
+            Ajax::respond($service->plan($task, $input));
 
-    case 'reopen':
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            http_response_code(405);
-            echo json_encode(['success' => false, 'message' => 'POST required.']);
-            exit;
-        }
-        if (!TaskManager::canUserComplete($task)) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Access denied.']);
-            exit;
-        }
-        $ok = $task->update(['id' => $items_id, 'state' => TaskManager::STATE_TODO]);
-        if (!$ok) {
-            echo json_encode(['success' => false, 'message' => __('Could not update the task.', 'refactorytools')]);
-            break;
-        }
-        $new_state = TaskManager::STATE_TODO;
-        echo json_encode([
-            'success'        => true,
-            'state'          => $new_state,
-            'state_label'    => TaskManager::getStateLabel($new_state),
-            'state_class'    => TaskManager::getStateClass($new_state),
-            'conclude_label' => __('Conclude', 'refactorytools'),
-        ]);
-        break;
+        case 'delete':
+            Ajax::requirePost();
+            Ajax::respond($service->delete($task));
 
-    case 'delete':
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            http_response_code(405);
-            echo json_encode(['success' => false, 'message' => 'POST required.']);
-            exit;
-        }
-        if (!$task->canDelete()) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Access denied.']);
-            exit;
-        }
-        $ok = $task->delete(['id' => $items_id]);
-        echo json_encode(['success' => (bool) $ok]);
-        break;
+        case 'pend':
+            Ajax::requirePost();
+            Ajax::respond($service->pend($task, $input));
 
-    case 'get_info':
-        // S1: verifica permissão de leitura antes de expor dados da tarefa
-        if (!$task->canView()) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Access denied.']);
-            exit;
-        }
-        echo json_encode([
-            'id'           => $items_id,
-            'itemtype'     => $itemtype,
-            'state'        => (int) $task->fields['state'],
-            'can_complete' => TaskManager::canUserComplete($task),
-            'state_label'  => TaskManager::getStateLabel((int) $task->fields['state']),
-            'state_class'  => TaskManager::getStateClass((int) $task->fields['state']),
-        ]);
-        break;
+        case 'unpend':
+            Ajax::requirePost();
+            Ajax::respond($service->unpend($task));
 
-    default:
-        http_response_code(400);
-        echo json_encode(['error' => 'Unknown action.']);
+        case 'toggle_private':
+            Ajax::requirePost();
+            Ajax::respond($service->togglePrivate($task));
+
+        case 'get_info':
+            Ajax::respond($service->getInfo($task));
+
+        default:
+            Ajax::json(false, ['error' => 'Unknown action.'], 400);
+    }
+} catch (\Throwable $e) {
+    \Toolbox::logError('[Pellissari Plus] task_actions: ' . $e->getMessage());
+    Ajax::json(false, ['message' => 'Internal error.'], 500);
 }

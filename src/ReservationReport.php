@@ -1,16 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Gate de acesso à tela de relatório de reservas. O relatório em si é
- * renderizado por `ReservationSearchView` + `Search::show()` em
- * `front/reservation_report.php`. Esta classe existe para que
- * `ReservationMenu` possa decidir se exibe a aba "Relatórios" sem depender
- * diretamente de `Settings`.
- */
+/** Refactory */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 final class ReservationReport
 {

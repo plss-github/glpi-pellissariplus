@@ -1,43 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Busca os compromissos e os traduz para o formato do FullCalendar.
- *
- * Não consulta as tabelas de tarefas diretamente. Para cada itemtype de
- * `$CFG_GLPI['planning_types']` (TicketTask, ProblemTask, ChangeTask,
- * ProjectTask, Reminder, PlanningExternalEvent) chama o `populatePlanning()`
- * do próprio core.
- *
- * A exceção são as RESERVAS: o core não as considera planejamento e elas não
- * têm `populatePlanning()`, então `ReservationProvider` devolve as linhas no
- * mesmo formato e entra na lista de tipos como qualquer outro.
- *
- * Isso é deliberado e tem uma consequência de segurança que vale registrar:
- * `populatePlanning()` filtra cada linha por `canViewItem()` do observador.
- * Ou seja, mesmo com acesso concedido à agenda de alguém, o observador só
- * enxerga os compromissos cujos itens ele já poderia abrir. O plugin amplia
- * QUAIS AGENDAS podem ser abertas; ele nunca amplia o que o usuário pode ler
- * de um chamado, problema, mudança ou projeto. Reescrever as consultas aqui
- * traria de brinde a responsabilidade de reimplementar esse filtro — e cada
- * erro nessa reimplementação seria um vazamento.
- *
- * O efeito colateral aceito é que um supervisor sem direito de leitura nos
- * chamados da equipe vê lacunas na agenda dela. É o mesmo comportamento do
- * planejamento nativo com `Planning::READALL`, e está documentado no README.
- * O nível "livre/ocupado" NÃO contorna isso: ele apaga o conteúdo de eventos
- * que o observador já podia ver, em vez de revelar eventos que ele não podia.
- *
- * TIPOS VIRTUAIS: `PlanningExternalEvent` sozinho vira quatro entradas na
- * interface (Evento Externo/Interno/Viagem/Reunião), diferenciadas pela
- * categoria do evento. `EventTypes` define essas chaves; esta classe resolve,
- * linha a linha, qual chave uma linha do banco tem (`getVirtualKey()`) — a
- * consulta ao core continua sendo UMA por itemtype real, nunca uma por
- * variante, e o filtro por variante é aplicado depois, em memória.
- */
+/** Busca os compromissos e os traduz para o formato do FullCalendar. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use Glpi\RichText\RichText;
 use Planning;
@@ -48,9 +13,7 @@ use User;
 final class EventProvider
 {
     /**
-     * Tons de pessoa. Escolhidos com luminosidade próxima entre si para que
-     * nenhuma raia pareça mais importante que outra, e distinguíveis nas
-     * formas mais comuns de daltonismo (nenhum par vermelho/verde puro).
+     * Tons de pessoa.
      *
      * @var array<int, string>
      */
@@ -63,20 +26,8 @@ final class EventProvider
     /**
      * Compromissos das agendas pedidas, no intervalo pedido.
      *
-     * O intervalo é limitado a 31 dias como rede de segurança: mesmo que uma
-     * versão futura da tela permita escolher um período maior, a consulta
-     * nunca varre mais que um mês de cada vez. Sem isso, um `end` manipulado
-     * na requisição (ou um bug de UI) poderia pedir um ano inteiro de tarefas
-     * de todo mundo de uma vez.
-     *
      * @param array<int, string>      $users_levels users_id => nível, já filtrado
-     *                                              por AccessPolicy::filterRequested()
      * @param array<int, string>|null $only_types   chaves virtuais a incluir
-     *        (ver `EventTypes`). `null` = sem filtro (todos os tipos). Array
-     *        VAZIO = nenhum tipo, e o resultado é vazio. A distinção existe
-     *        porque a tela permite desmarcar todos os tipos na barra lateral:
-     *        tratar vazio como "todos" fazia desmarcar tudo devolver a agenda
-     *        inteira, o oposto do que o usuário pediu.
      * @return array<int, array<string, mixed>> eventos no formato FullCalendar
      */
     public static function getEvents(
@@ -99,10 +50,7 @@ final class EventProvider
             $actor_color = self::getActorColor((int) $users_id);
 
             foreach (self::getProviderTypes() as $itemtype) {
-                // PlanningExternalEvent nunca é pulado aqui pelo filtro de
-                // tipo: ele guarda 4 variantes virtuais, e só depois de ler
-                // a categoria de cada linha dá para saber qual delas é. Pular
-                // a consulta inteira só quando NENHUMA das 4 foi pedida.
+
                 if ($itemtype === PlanningExternalEvent::class) {
                     if ($only_types !== null && array_intersect($only_types, self::externalEventKeys()) === []) {
                         continue;
@@ -150,11 +98,7 @@ final class EventProvider
         return $events;
     }
 
-    /**
-     * Anexa, em lote, a reserva ligada a cada Visita/Viagem (ver
-     * `VisitLink`, `EventTypes::LINKABLE_WITH_RESERVATION`) — o que o
-     * popover mostra como "Reserva vinculada".
-     */
+    /** Anexa, em lote, a reserva ligada a cada Visita/Viagem (ver `VisitLink`, `EventTypes::LINKABLE_WITH_RESERVATION`) — o que o popover mostra como "Reserva vinculada". */
     private static function attachVisitReservations(array &$events): void
     {
         $items_ids = [];
@@ -181,14 +125,7 @@ final class EventProvider
         }
     }
 
-    /**
-     * Anexa, em lote, a lista de convidados de cada Reunião/Viagem/Visita
-     * (ver `MeetingGuest`, `EventTypes::SHAREABLE`) — quem o popover mostra
-     * com o selo de obrigatório/opcional e a resposta
-     * (aceito/recusado/pendente). `canRespond` marca se QUEM ESTÁ OLHANDO é
-     * um dos convidados ainda sem resposta — só nesse caso o popover
-     * oferece os botões de responder.
-     */
+    /** Anexa, em lote, a lista de convidados de cada Reunião/Viagem/Visita (ver `MeetingGuest`, `EventTypes::SHAREABLE`) — quem o popover mostra com o selo de obrigatório/opcional e a resposta (aceito/recusado/pendente). `canRespond` marca se QUEM ESTÁ OLHANDO é um dos convidados ainda sem resposta — só nesse caso o popover oferece os botões de responder. */
     private static function attachMeetingGuests(array &$events, ?int $viewer_id): void
     {
         $items_ids = [];
@@ -223,9 +160,7 @@ final class EventProvider
                 if ($guest['users_id'] === $viewer_id && $guest['status'] === MeetingGuest::STATUS_PENDING) {
                     $can_respond = true;
                 }
-                // Só checa conflito para quem ainda não respondeu — quem já
-                // aceitou ou recusou não precisa do aviso automático, a
-                // resposta manual já diz tudo que importa.
+
                 $guest['conflict'] = $guest['status'] === MeetingGuest::STATUS_PENDING
                     && self::hasConflict($guest['users_id'], $begin, $end, $items_id);
             }
@@ -236,15 +171,7 @@ final class EventProvider
         }
     }
 
-    /**
-     * Se `$users_id` tem outro compromisso (Evento/Lembrete/tarefa de
-     * Chamado/Projeto) sobrepondo `$begin`/`$end` — o aviso automático de
-     * indisponibilidade do convidado que ainda não respondeu. Consulta direta
-     * nas tabelas, não o pipeline completo de `getEvents()`: aqui só interessa
-     * "tem ou não tem", não o conteúdo de cada compromisso, e evita chamar
-     * `attachMeetingGuests()` de novo por baixo (mesmo método que está
-     * chamando este aqui).
-     */
+    /** Se `$users_id` tem outro compromisso (Evento/Lembrete/tarefa de Chamado/Projeto) sobrepondo `$begin`/`$end` — o aviso automático de indisponibilidade do convidado que ainda não respondeu. Consulta direta nas tabelas, não o pipeline completo de `getEvents()`: aqui só interessa "tem ou não tem", não o conteúdo de cada compromisso, e evita chamar `attachMeetingGuests()` de novo por baixo (mesmo método que está chamando este aqui). */
     private static function hasConflict(int $users_id, string $begin, string $end, int $exclude_event_id): bool
     {
         /** @var \DBmysql $DB */
@@ -284,15 +211,7 @@ final class EventProvider
     }
 
     /**
-     * Duração total já registrada no CHAMADO por trás de um compromisso de
-     * tipo Chamado — é o que aparece ao passar o mouse no evento, a
-     * pergunta original era "quanto tempo esse chamado já tomou", não
-     * "quanto tempo esta tarefa específica levou".
-     *
-     * `glpi_tickets.actiontime` já é a soma mantida pelo próprio core sobre
-     * TODAS as tarefas do chamado (qualquer técnico) — não há necessidade de
-     * somar `glpi_tickettasks` aqui. Duas consultas em lote (tarefa -> chamado,
-     * chamado -> actiontime), nunca uma por evento.
+     * Duração total já registrada no CHAMADO por trás de um compromisso de tipo Chamado.
      *
      * @param array<int, array<string, mixed>> $events
      */
@@ -352,19 +271,14 @@ final class EventProvider
     private static function formatHoursMinutes(int $seconds): string
     {
         return sprintf(
-            __('%1$dh%2$02dmin', 'refactorytools'),
+            __('%1$dh%2$02dmin', 'pellissariplus'),
             intdiv($seconds, 3600),
             intdiv($seconds % 3600, 60)
         );
     }
 
     /**
-     * Anexa a nota de gestor de cada compromisso, numa consulta só (ver
-     * `EventNotes::getForPairs()`) em vez de uma consulta por evento. Decide
-     * aqui, e não em `EventNotes`, quem PODE VER a nota: o dono do
-     * compromisso e quem tem `canManageNoteFor()` sobre ele — mais ninguém,
-     * nem quem só enxerga a agenda em nível "livre/ocupado" (que já não tem
-     * itemtype/items_id no evento, então nunca casa com uma nota).
+     * Anexa a nota de gestor de cada compromisso, numa consulta só (ver `EventNotes::getForPairs()`) em vez de uma consulta por evento.
      *
      * @param array<int, array<string, mixed>> $events
      */
@@ -426,12 +340,7 @@ final class EventProvider
         }
     }
 
-    /**
-     * Nunca deixa a consulta varrer mais que 31 dias, mesmo que o cliente
-     * peça mais. Uma margem de 3 dias sobre 4 semanas cobre a visão de mês
-     * (que pode mostrar até 6 semanas na grade) sem abrir espaço para um
-     * intervalo de ano.
-     */
+    /** Nunca deixa a consulta varrer mais que 31 dias, mesmo que o cliente peça mais. Uma margem de 3 dias sobre 4 semanas cobre a visão de mês (que pode mostrar até 6 semanas na grade) sem abrir espaço para um intervalo de ano. */
     private static function clampRange(string $begin, string $end): string
     {
         $begin_ts = strtotime($begin);
@@ -446,11 +355,7 @@ final class EventProvider
         return $end_ts > $max_ts ? date('Y-m-d H:i:s', $max_ts) : $end;
     }
 
-    /**
-     * Qual chave virtual (ver `EventTypes`) uma linha do banco representa.
-     * Só `PlanningExternalEvent` tem mais de uma possibilidade — as outras
-     * linhas usam o próprio itemtype como chave.
-     */
+    /** Qual chave virtual (ver `EventTypes`) uma linha do banco representa. Só `PlanningExternalEvent` tem mais de uma possibilidade — as outras linhas usam o próprio itemtype como chave. */
     private static function getVirtualKey(string $itemtype, array $row): string
     {
         if ($itemtype !== PlanningExternalEvent::class) {
@@ -466,6 +371,11 @@ final class EventProvider
             if (Settings::getCategoryId($variant) === $category_id) {
                 return $variant;
             }
+        }
+
+        $custom = CustomEventTypes::findByCategoryId($category_id);
+        if ($custom !== null) {
+            return $custom['key'];
         }
 
         return EventTypes::EVENT_EXTERNAL;
@@ -484,13 +394,7 @@ final class EventProvider
     }
 
     /**
-     * Converte uma linha do core para um evento do FullCalendar v4 (a versão
-     * embarcada no GLPI 11).
-     *
-     * Os dois formatos de origem diferem: as tarefas de ITIL devolvem a
-     * descrição em `content`, enquanto Reminder e PlanningExternalEvent
-     * (trait `Glpi\Features\PlanningEvent`) devolvem em `text` e ainda trazem
-     * `rrule` para eventos recorrentes.
+     * Converte uma linha do core para um evento do FullCalendar v4 (a versão embarcada no GLPI 11).
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>|null
@@ -500,11 +404,7 @@ final class EventProvider
     /** Hora de corte do expediente (exclusive — 19 = até 18:59). */
     private const BUSINESS_HOUR_END   = 19;
 
-    /**
-     * Dia útil (segunda a sexta) e horário entre 8h e 19h, pelo INÍCIO do
-     * compromisso — sábado, domingo e qualquer coisa começando antes das 8h
-     * ou às/depois das 19h contam como fora.
-     */
+    /** Dia útil (segunda a sexta) e horário entre 8h e 19h, pelo INÍCIO do compromisso — sábado, domingo e qualquer coisa começando antes das 8h ou às/depois das 19h contam como fora. */
     public static function isBusinessHours(string $begin): bool
     {
         $ts = strtotime($begin);
@@ -512,7 +412,7 @@ final class EventProvider
             return false;
         }
 
-        $weekday = (int) date('N', $ts); // 1 (segunda) .. 7 (domingo)
+        $weekday = (int) date('N', $ts);
         $hour    = (int) date('H', $ts);
 
         return $weekday <= 5 && $hour >= self::BUSINESS_HOUR_START && $hour < self::BUSINESS_HOUR_END;
@@ -532,23 +432,11 @@ final class EventProvider
             return null;
         }
 
-        // Fora do horário comercial (dia útil, 8h-19h), um compromisso só é
-        // visível para o próprio dono — quem está olhando a agenda de
-        // outra pessoa (mesmo com "Ver todas as agendas") não vê nada ali,
-        // nem no nível livre/ocupado. O dono sempre vê a própria agenda
-        // normalmente, dentro ou fora do horário. Decidido pelo INÍCIO do
-        // compromisso, não pelo fim: um evento que começa às 18h e vai até
-        // as 20h ainda conta como dentro.
         $effective_viewer = $viewer_id ?? (int) Session::getLoginUserID();
         if ($users_id !== $effective_viewer && !self::isBusinessHours($begin)) {
             return null;
         }
 
-        // Duração zero (tarefa registrada sem tempo, `begin` === `end`)
-        // renderiza como uma linha quase invisível no calendário — sem
-        // título legível nem área para passar o mouse. 15 minutos é a
-        // mesma granularidade mínima que os slots do próprio calendário já
-        // usam, então o bloco fica alinhado à grade.
         $end_ts   = strtotime($end);
         $begin_ts = strtotime($begin);
         if ($end_ts !== false && $begin_ts !== false && $end_ts <= $begin_ts) {
@@ -560,9 +448,7 @@ final class EventProvider
         $is_details    = $level === Settings::LEVEL_DETAILS;
 
         $title   = (string) ($row['name'] ?? '');
-        // getSafeHtml filtra tags/atributos perigosos (XSS); o GLPI grava o HTML
-        // do editor rico sem sanitização adicional, então a limpeza é feita aqui,
-        // antes de o payload sair do servidor.
+
         $content = RichText::getSafeHtml((string) ($row['content'] ?? $row['text'] ?? ''));
 
         $type_color  = self::getTypeColor($virtual_key);
@@ -575,19 +461,8 @@ final class EventProvider
         $itemtype    = $real_itemtype;
 
         if (!$is_details) {
-            // Livre/ocupado: some TUDO que diz algo sobre o compromisso, não só
-            // o título. Feito aqui, e não no template, para que o payload que
-            // sai do servidor já não contenha o dado — a aba de rede do
-            // navegador é parte da interface.
-            //
-            // A lista é longa de propósito. Cada campo abaixo já foi, sozinho,
-            // um vazamento: a COR DO TIPO pinta a borda do cartão no Kanban e
-            // entrega se é chamado, problema ou projeto; o ESTADO distribui o
-            // cartão entre as colunas "A fazer"/"Concluído" e aparece na coluna
-            // Situação da Lista; a PRIORIDADE nem é usada na tela e ia junto no
-            // JSON. Quem concedeu "apenas livre/ocupado" autorizou revelar que
-            // o horário está tomado, nada além disso.
-            $title       = __('Busy', 'refactorytools');
+
+            $title       = __('Busy', 'pellissariplus');
             $content     = '';
             $itemtype    = '';
             $items_id    = 0;
@@ -608,15 +483,7 @@ final class EventProvider
             'resourceId'      => 'user_' . $users_id,
             'backgroundColor' => $is_details ? $type_color : '#94a3b8',
             'borderColor'     => $actor_color,
-            // Arrastar/redimensionar continua sendo decidido pelo core: a linha
-            // já vem com `editable` calculado por canUpdateItem().
-            //
-            // Eventos recorrentes ficam de fora mesmo quando o usuário pode
-            // editá-los. Arrastar uma ocorrência de uma série é ambíguo — move
-            // só aquele dia ou a série inteira? — e o core resolve isso com um
-            // diálogo próprio. Sem esse diálogo, qualquer das duas escolhas
-            // surpreende alguém. Melhor não oferecer o gesto: o evento continua
-            // editável pelo formulário dele, onde a recorrência aparece.
+
             'editable'        => $is_details
                                  && (bool) ($row['editable'] ?? false)
                                  && empty($row['rrule']),
@@ -636,11 +503,7 @@ final class EventProvider
                 'stateLabel'  => $state_label,
                 'priority'    => $priority,
                 'level'       => $level,
-                // Preenchidos depois, em lote, por `attachNotes()` — nunca
-                // aqui, linha a linha, o que seria uma consulta por evento.
-                // `canManageNote` é a exceção: não depende da nota existir,
-                // só de quem observa ser gestor de quem é dono do
-                // compromisso, então já é conhecido aqui.
+
                 'notes'          => [],
                 'ticketDuration' => '',
                 'visitReservation' => '',
@@ -650,29 +513,14 @@ final class EventProvider
                                    ? AccessPolicy::canManageNoteFor($users_id, $viewer_id)
                                    : false,
                 'recurring'     => !empty($row['rrule']) && is_array($row['rrule']),
-                // Mesma permissão de `editable` (canUpdateItem()), mas SEM o
-                // `empty($row['rrule'])` que só existe pra desligar o
-                // arrastar. Sem isto, o popover de um evento recorrente não
-                // mostrava nem "Editar" nem "Cancelar" — `event.editable` já
-                // vem falso de propósito pra ele.
+
                 'canManage'     => $is_details && (bool) ($row['editable'] ?? false),
             ],
         ];
 
-        // Recorrência: só Reminder e PlanningExternalEvent trazem rrule. O
-        // FullCalendar embarcado já vem com o plugin 'rrule' registrado (é o
-        // que o planejamento nativo usa), então basta repassar.
-        // Só para LEVEL_DETAILS: o padrão de recorrência (freq, byday, dtstart)
-        // revela horário e ritmo de um compromisso cujo título foi ocultado.
         if ($is_details && !empty($row['rrule']) && is_array($row['rrule'])) {
             $rrule = $row['rrule'];
 
-            // O core (`PlanningEvent::deleteInstance()`) grava ocorrências
-            // canceladas em `rrule['exceptions']` (lista de datas `Y-m-d`).
-            // O plugin `rrule` do FullCalendar não conhece essa chave — só
-            // `exdate`, uma lista de datas/horas completas — então sem esta
-            // conversão a ocorrência cancelada reaparece no calendário
-            // mesmo já excluída no banco.
             if (!empty($rrule['exceptions']) && is_array($rrule['exceptions'])) {
                 $time = substr($event['start'], 11);
                 $rrule['exdate'] = array_map(
@@ -691,8 +539,7 @@ final class EventProvider
     }
 
     /**
-     * Indicadores do topo da tela, calculados sobre os mesmos eventos já
-     * carregados — não há segunda consulta ao banco.
+     * Indicadores do topo da tela, calculados sobre os mesmos eventos já carregados.
      *
      * @param array<int, array<string, mixed>> $events
      * @return array<string, mixed>
@@ -707,9 +554,7 @@ final class EventProvider
         $todo            = 0;
 
         foreach ($events as $event) {
-            // Eventos recorrentes não têm start/end fixos; entram na contagem
-            // de compromissos mas não nas horas, porque o número de ocorrências
-            // dentro da janela só é conhecido depois que o FullCalendar expande.
+
             if (!isset($event['start'], $event['end'])) {
                 continue;
             }
@@ -741,11 +586,7 @@ final class EventProvider
         return [
             'events_count'  => count($events),
             'total_hours'   => round($total_seconds / 3600, 1),
-            // Horas planejadas/realizadas: só os compromissos com estado A
-            // FAZER/CONCLUÍDO entram nessas duas — um compromisso em
-            // "Informação" (nem um nem outro) só conta nas horas TOTAIS. É o
-            // par que a barra de indicadores mostra quando nada está
-            // filtrado (ver `GlpiRefactoryTools.isEverythingSelected()`).
+
             'planned_hours' => round($todo_seconds / 3600, 1),
             'realised_hours' => round($done_seconds / 3600, 1),
             'done'          => $done,
@@ -758,18 +599,8 @@ final class EventProvider
         ];
     }
 
-    // -----------------------------------------------------------------------
-    // Rótulos e cores
-    // -----------------------------------------------------------------------
-
     /**
      * Itemtypes REAIS que alimentam a agenda: os do core mais as reservas.
-     * `PlanningExternalEvent` aparece uma vez só aqui, mesmo representando 4
-     * chaves virtuais — a consulta ao banco é por itemtype real.
-     *
-     * A checagem de visibilidade fica aqui, num lugar só, para a lista de
-     * filtros da barra lateral e a busca de eventos nunca discordarem sobre
-     * quais tipos existem para este usuário.
      *
      * @return array<int, string>
      */
@@ -781,7 +612,9 @@ final class EventProvider
         $types = [];
 
         foreach ($CFG_GLPI['planning_types'] as $itemtype) {
-            if (is_a($itemtype, \CommonGLPI::class, true) && $itemtype::canView()) {
+            if (is_a($itemtype, \CommonGLPI::class, true)
+                && method_exists($itemtype, 'populatePlanning')
+                && $itemtype::canView()) {
                 $types[] = $itemtype;
             }
         }
@@ -794,9 +627,7 @@ final class EventProvider
     }
 
     /**
-     * Busca as linhas de um tipo. As reservas têm provedor próprio porque o
-     * core não as trata como planejamento (ver ReservationProvider); todo o
-     * resto usa o `populatePlanning()` do próprio itemtype.
+     * Busca as linhas de um tipo.
      *
      * @param array<string, mixed> $params
      * @return array<string, array<string, mixed>>
@@ -817,19 +648,7 @@ final class EventProvider
     }
 
     /**
-     * `PlanningExternalEvent::populatePlanning()` (na verdade a implementação
-     * compartilhada em `Glpi\Features\PlanningEvent`) monta o array de
-     * retorno com uma lista FIXA de chaves — 'id', 'name', 'begin'... —
-     * mesmo a consulta interna selecionando `$table.*`, a coluna
-     * `planningeventcategories_id` nunca chega até aqui. Sem essa coluna,
-     * `getVirtualKey()` não tem como saber se uma linha é Evento
-     * Interno/Viagem/Reunião ou o Externo genérico — TUDO caía na variante
-     * genérica, silenciosamente (confirmado testando contra a instância: um
-     * evento criado como "Reunião" aparecia colorido e filtrado como "Evento
-     * Externo").
-     *
-     * Uma única consulta complementar, pelos IDs que já vieram na resposta,
-     * resolve isso sem precisar tocar no `populatePlanning()` do core.
+     * `PlanningExternalEvent::populatePlanning()` (na verdade a implementação compartilhada em `Glpi\Features\PlanningEvent`) monta o array de retorno com uma lista FIXA de chaves.
      *
      * @param array<string, array<string, mixed>> $raw
      * @return array<string, array<string, mixed>>
@@ -866,24 +685,7 @@ final class EventProvider
         return $raw;
     }
 
-    /**
-     * Cor de um tipo de compromisso — a mesma para todo mundo.
-     *
-     * Só duas camadas: a que o administrador definiu para a instância
-     * inteira (`Settings`, editável em Configuração do Plugin — Super-Admin
-     * apenas) e a paleta de fábrica do plugin (`EventTypes`), para o que o
-     * administrador não customizou.
-     *
-     * Já existiu uma terceira camada, por USUÁRIO (`UserColors`): cada
-     * pessoa podia escolher sua própria cor por tipo. Removida porque
-     * contrariava o próprio propósito da cor — se "vermelho" pode significar
-     * coisas diferentes para cada pessoa que abre a mesma agenda, a cor para
-     * de comunicar nada de confiável para quem está olhando o compromisso de
-     * OUTRA pessoa.
-     *
-     * `$viewer_id` continua sendo parâmetro (não é mais usado aqui) só para
-     * não obrigar os chamadores a mudar de assinatura.
-     */
+    /** Cor de um tipo de compromisso — a mesma para todo mundo. */
     public static function getTypeColor(string $key): string
     {
         $admin = Settings::getTypeColors();
@@ -897,8 +699,7 @@ final class EventProvider
     }
 
     /**
-     * Tipos disponíveis para a legenda e para os filtros da barra lateral,
-     * já com a cor deste observador.
+     * Tipos disponíveis para a legenda e para os filtros da barra lateral, já com a cor deste observador.
      *
      * @return array<int, array{itemtype: string, label: string, icon: string, color: string, default: string}>
      */
@@ -936,11 +737,7 @@ final class EventProvider
     }
 
     /**
-     * Tipos para a tela de CONFIGURAÇÃO do administrador — mostra a cor
-     * padrão da instância, nunca a preferência pessoal de quem está olhando.
-     * Misturar as duas faria um administrador que também personalizou a
-     * própria tela editar, sem perceber, um valor que não é o que os outros
-     * usuários realmente veem.
+     * Tipos para a tela de CONFIGURAÇÃO do administrador.
      *
      * @return array<int, array{itemtype: string, label: string, icon: string, color: string, default: string}>
      */
@@ -951,7 +748,8 @@ final class EventProvider
         $has_external   = in_array(PlanningExternalEvent::class, $provider_types, true);
 
         $out = [];
-        foreach (EventTypes::getAll() as $key) {
+
+        foreach (EventTypes::getBuiltin() as $key) {
             $real = EventTypes::realItemtype($key);
 
             if ($real === PlanningExternalEvent::class) {
@@ -978,16 +776,13 @@ final class EventProvider
     private static function getStateLabel(int $state): string
     {
         return match ($state) {
-            Planning::TODO => __('To do', 'refactorytools'),
-            Planning::DONE => __('Done', 'refactorytools'),
-            default        => __('Information', 'refactorytools'),
+            Planning::TODO => __('To do', 'pellissariplus'),
+            Planning::DONE => __('Done', 'pellissariplus'),
+            default        => __('Information', 'pellissariplus'),
         };
     }
 
-    /**
-     * Duração no formato HH:MM:SS aceito pelo FullCalendar para eventos com
-     * regra de recorrência.
-     */
+    /** Duração no formato HH:MM:SS aceito pelo FullCalendar para eventos com regra de recorrência. */
     private static function getDuration(string $begin, string $end): string
     {
         $end_ts   = strtotime($end);

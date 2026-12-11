@@ -1,34 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Painel "Chamados como técnico", na barra lateral da agenda.
- *
- * Diferente do resto do plugin, aqui não há questão de PERMISSÃO — é sempre
- * a própria participação de quem está logado (`Ticket_User.type = ASSIGN`),
- * o mesmo recorte que "Meus chamados" na Central já mostra. Não precisa de
- * `AccessPolicy`: não é a agenda de outra pessoa.
- *
- * Duas contagens de tempo, somadas das tarefas (`TicketTask`) que ESTE
- * técnico registrou nos chamados em que está designado, dentro de um
- * intervalo:
- *   planejado   janela `begin`/`end` da tarefa (quando ela tem hora marcada).
- *   realizado   `actiontime`, o campo que o core já usa para "tempo passado".
- * "Total" é a soma das duas — não é uma terceira medição independente.
- *
- * O intervalo acompanha o período visível no calendário (Dia/Semana/Mês) —
- * `ajax/events.php` chama `getPanelForUser()` com o MESMO `begin`/`end` que
- * usa para buscar os eventos daquela view, então trocar de período também
- * atualiza este painel (ver `GlpiRefactoryTools.fetch()` em refactorytools.js). Sem
- * intervalo (o render inicial da página, em Twig), o padrão é o mês
- * corrente.
- *
- * Só os totais: nenhuma lista de chamados individual (essa lista já existe
- * na Central, via o link de `search_url`).
- */
+/** Painel "Chamados como técnico", na barra lateral da agenda. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CommonITILActor;
 use Ticket;
@@ -40,11 +14,6 @@ final class TechnicianStats
 {
     /**
      * @return array{
-     *     planned_hours: float,
-     *     realized_hours: float,
-     *     total_hours: float,
-     *     search_url: string
-     * }
      */
     public static function getPanelForUser(int $users_id, ?string $begin = null, ?string $end = null): array
     {
@@ -77,14 +46,7 @@ final class TechnicianStats
         ];
     }
 
-    /**
-     * Link para a busca NATIVA de chamados, já filtrada por "Técnico
-     * designado = eu" — o campo 5 (`users_id_assign`) é o mesmo que o
-     * próprio core usa para montar o link "Meus chamados em andamento" da
-     * Central (conferido lendo `Ticket::getDefaultSearchRequest()`), e o
-     * valor especial `'myself'` deixa o link correto para QUALQUER pessoa
-     * que o abrir, sem cravar um id de usuário na URL.
-     */
+    /** Link para a busca NATIVA de chamados, já filtrada por "Técnico designado = eu" — o campo 5 (`users_id_assign`) é o mesmo que o próprio core usa para montar o link "Meus chamados em andamento" da Central (conferido lendo `Ticket::getDefaultSearchRequest()`), e o valor especial `'myself'` deixa o link correto para QUALQUER pessoa que o abrir, sem cravar um id de usuário na URL. */
     private static function getAssignedSearchUrl(): string
     {
         $params = [
@@ -124,8 +86,7 @@ final class TechnicianStats
     }
 
     /**
-     * Só as tarefas dentro de [$begin, $end] (pelo campo `date` da tarefa, o
-     * mesmo que o core usa para os relatórios de tempo passado).
+     * Só as tarefas dentro de [$begin, $end] (pelo campo `date` da tarefa, o mesmo que o core usa para os relatórios de tempo passado).
      *
      * @param array<int, int> $ticket_ids
      * @return array{0: int, 1: int} [planejado total, realizado total]

@@ -1,29 +1,24 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Feature flags por entidade, com herança do pai.
- * NULL = herdar do pai (ou do global se raiz).
- */
+/** Feature flags por entidade, com herança do pai. NULL = herdar do pai (ou do global se raiz). */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CommonGLPI;
 use Entity;
 use Html;
 use Session;
 use Glpi\Application\View\TemplateRenderer;
-use GlpiPlugin\Refactorytools\PluginConfig;
-use GlpiPlugin\Refactorytools\TaskCompletionTemplate;
+use GlpiPlugin\Pellissariplus\PluginConfig;
+use GlpiPlugin\Pellissariplus\TaskCompletionTemplate;
 
 class EntityConfig extends CommonGLPI
 {
-    public const TABLE = 'glpi_plugin_refactorytools_entityconfigs';
+    public const TABLE = 'glpi_plugin_pellissariplus_entityconfigs';
 
     public static function getTypeName($nb = 0)
     {
-        return __('RefactoryTools', 'refactorytools');
+        return __('Pellissari Plus', 'pellissariplus');
     }
 
     public static function getIcon()
@@ -50,10 +45,10 @@ class EntityConfig extends CommonGLPI
 
     public static function showForEntity(int $entities_id): void
     {
-        if (isset($_POST['_refactorytools_entity_update'])) {
+        if (isset($_POST['_refactory_entity_update'])) {
             self::saveForEntity($entities_id, $_POST);
             Session::addMessageAfterRedirect(
-                htmlescape(__('Configuration saved.', 'refactorytools')),
+                htmlescape(__('Configuration saved.', 'pellissariplus')),
                 false,
                 INFO
             );
@@ -65,22 +60,18 @@ class EntityConfig extends CommonGLPI
         $parent_values = self::resolveParentValues($entities_id);
         $template_id   = self::getTaskCompletionTemplateId($entities_id);
 
-        // 'display' => false retorna a string em vez de fazer echo
         $template_dropdown = TaskCompletionTemplate::dropdown([
             'name'       => 'task_completion_templates_id',
             'value'      => $template_id,
             'display'    => false,
-            'emptylabel' => __('No template (all fields optional)', 'refactorytools'),
+            'emptylabel' => __('No template (all fields optional)', 'pellissariplus'),
         ]);
 
-        TemplateRenderer::getInstance()->display('@refactorytools/entity_config.html.twig', [
-            'entities_id'        => $entities_id,
-            'current'            => $current,
-            'parent_values'      => $parent_values,
-            'features'           => PluginConfig::getFeatureCards(),
-            'csrf'               => Session::getNewCSRFToken(),
-            'template_id'        => $template_id,
-            'template_dropdown'  => $template_dropdown,
+        TemplateRenderer::getInstance()->display('@pellissariplus/entity_config.html.twig', [
+            'entities_id'       => $entities_id,
+            'csrf'              => Session::getNewCSRFToken(),
+            'template_id'       => $template_id,
+            'template_dropdown' => $template_dropdown,
         ]);
     }
 
@@ -140,51 +131,46 @@ class EntityConfig extends CommonGLPI
     {
         global $DB;
 
-        $keys    = array_keys(Settings::getFeatureFlags());
-        $result  = [];
-        $visited = [];
+        static $cache = [];
+        if (isset($cache[$entities_id])) {
+            return $cache[$entities_id];
+        }
 
-        $current_id = $entities_id;
-        while (count($result) < count($keys)) {
-            if (in_array($current_id, $visited, true)) {
-                break;
+        $keys     = array_keys(Settings::getFeatureFlags());
+        $table_ok = $DB->tableExists(self::TABLE);
+        $result   = [];
+
+        if ($table_ok) {
+
+            $ancestor_ids = array_keys(getAncestorsOf('glpi_entities', $entities_id));
+            $check_ids    = array_merge([$entities_id], $ancestor_ids);
+
+            $rows_by_entity = [];
+            foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['entities_id' => $check_ids]]) as $row) {
+                $rows_by_entity[(int) $row['entities_id']] = $row;
             }
-            $visited[] = $current_id;
 
-            if ($DB->tableExists(self::TABLE)) {
-                $row = $DB->request([
-                    'FROM'  => self::TABLE,
-                    'WHERE' => ['entities_id' => $current_id],
-                    'LIMIT' => 1,
-                ])->current();
-
-                if ($row) {
+            foreach ($check_ids as $eid) {
+                $row = $rows_by_entity[$eid] ?? null;
+                if ($row !== null) {
                     foreach ($keys as $key) {
-                        if (!isset($result[$key]) && $row[$key] !== null && $row[$key] !== '') {
+                        if (!isset($result[$key]) && isset($row[$key]) && $row[$key] !== null && $row[$key] !== '') {
                             $result[$key] = (string) $row[$key];
                         }
                     }
                 }
+                if (count($result) >= count($keys)) {
+                    break;
+                }
             }
-
-            if (count($result) >= count($keys) || $current_id === 0) {
-                break;
-            }
-
-            $entity = new Entity();
-            if (!$entity->getFromDB($current_id)) {
-                break;
-            }
-            $current_id = (int) $entity->fields['entities_id'];
         }
 
         $global = self::getGlobalDefaults();
         foreach ($keys as $key) {
-            if (!isset($result[$key])) {
-                $result[$key] = $global[$key] ?? '1';
-            }
+            $result[$key] ??= $global[$key] ?? '1';
         }
 
+        $cache[$entities_id] = $result;
         return $result;
     }
 
@@ -201,48 +187,7 @@ class EntityConfig extends CommonGLPI
         return $result;
     }
 
-    /**
-     * Disparado pelo hook POST_SHOW_ITEM para a entidade.
-     * Injeta um bloco oculto com o dropdown de modelo de tarefa; o JS o move
-     * para dentro da seção "Configuração dos padrões" da aba Assistência.
-     *
-     * @param array{item: object, options: array} $params
-     */
-    public static function postShowItem(array $params): void
-    {
-        $item = $params['item'] ?? null;
-        if (!($item instanceof \Entity)) {
-            return;
-        }
-        if (!Session::haveRight('config', \UPDATE)) {
-            return;
-        }
-
-        $entities_id = (int) $item->getID();
-        $template_id = self::getTaskCompletionTemplateId($entities_id);
-        $label       = htmlescape(__('Default task template', 'refactorytools'));
-        $ajax_url    = htmlescape(
-            ($GLOBALS['CFG_GLPI']['root_doc'] ?? '') . '/plugins/refactorytools/ajax/entity_task_template.php'
-        );
-
-        echo '<div id="rt-entity-tpl-data"'
-            . ' data-entities-id="' . $entities_id . '"'
-            . ' data-label="' . $label . '"'
-            . ' data-ajax-url="' . $ajax_url . '"'
-            . ' style="display:none">';
-        // 'display' => false retorna a string em vez de fazer echo
-        echo TaskCompletionTemplate::dropdown([
-            'name'       => 'rt_task_completion_templates_id',
-            'value'      => $template_id,
-            'display'    => false,
-            'emptylabel' => htmlescape(__('No template (all fields optional)', 'refactorytools')),
-        ]);
-        echo '</div>';
-    }
-
-    /**
-     * Salva apenas o task_completion_templates_id para uma entidade.
-     */
+    /** Salva apenas o task_completion_templates_id para uma entidade. */
     public static function saveTaskTemplate(int $entities_id, int $template_id): bool
     {
         global $DB;
@@ -251,24 +196,17 @@ class EntityConfig extends CommonGLPI
             return false;
         }
 
-        $exists = (int) $DB->request([
-            'COUNT' => 'cpt',
-            'FROM'  => self::TABLE,
-            'WHERE' => ['entities_id' => $entities_id],
-        ])->current()['cpt'];
+        $DB->doQuery(
+            'INSERT INTO `' . self::TABLE . '`
+                (`entities_id`, `task_completion_templates_id`)
+             VALUES (' . $entities_id . ', ' . $template_id . ')
+             ON DUPLICATE KEY UPDATE `task_completion_templates_id` = VALUES(`task_completion_templates_id`)'
+        );
 
-        if ($exists > 0) {
-            $ok = $DB->update(self::TABLE, ['task_completion_templates_id' => $template_id], ['entities_id' => $entities_id]);
-        } else {
-            $ok = $DB->insert(self::TABLE, ['entities_id' => $entities_id, 'task_completion_templates_id' => $template_id]);
-        }
-
-        return (bool) $ok;
+        return $DB->errno() === 0;
     }
 
-    /**
-     * Retorna o task_completion_templates_id definido para uma entidade (sem herança).
-     */
+    /** Retorna o task_completion_templates_id definido para uma entidade (sem herança). */
     public static function getTaskCompletionTemplateId(int $entities_id): int
     {
         global $DB;
@@ -277,7 +215,6 @@ class EntityConfig extends CommonGLPI
             return 0;
         }
 
-        // coluna pode não existir se a migration ainda não rodou
         if (!$DB->fieldExists(self::TABLE, 'task_completion_templates_id')) {
             return 0;
         }
@@ -292,9 +229,7 @@ class EntityConfig extends CommonGLPI
         return (int) ($row['task_completion_templates_id'] ?? 0);
     }
 
-    /**
-     * Valor efetivo de uma única feature para uma entidade.
-     */
+    /** Valor efetivo de uma única feature para uma entidade. */
     public static function getForEntity(string $key, int $entities_id): string
     {
         $values = self::resolveEffectiveValues($entities_id);
@@ -331,17 +266,13 @@ class EntityConfig extends CommonGLPI
             $row['task_completion_templates_id'] = (int) ($input['task_completion_templates_id'] ?? 0);
         }
 
-        $exists = $DB->request([
-            'COUNT' => 'cpt',
-            'FROM'  => self::TABLE,
-            'WHERE' => ['entities_id' => $entities_id],
-        ])->current();
-
-        if ((int) ($exists['cpt'] ?? 0) > 0) {
-            $DB->update(self::TABLE, $row, ['entities_id' => $entities_id]);
-        } else {
-            $DB->insert(self::TABLE, $row);
-        }
+        $cols    = implode(', ', array_map(static fn($k) => "`$k`", array_keys($row)));
+        $vals    = implode(', ', array_map(static fn($v) => $v === null ? 'NULL' : (int) $v, $row));
+        $updates = implode(', ', array_map(
+            static fn($k) => "`$k` = VALUES(`$k`)",
+            array_filter(array_keys($row), static fn($k) => $k !== 'entities_id')
+        ));
+        $DB->doQuery("INSERT INTO `" . self::TABLE . "` ($cols) VALUES ($vals) ON DUPLICATE KEY UPDATE $updates");
     }
 
     public static function install(\Migration $migration): void
@@ -364,6 +295,15 @@ class EntityConfig extends CommonGLPI
                 UNIQUE KEY `entities_id` (`entities_id`),
                 KEY `task_completion_templates_id` (`task_completion_templates_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC");
+        }
+
+        foreach (['feature_planning', 'feature_reservations'] as $col) {
+            if (!$DB->fieldExists($table, $col)) {
+                $DB->doQuery("ALTER TABLE `$table` ADD COLUMN `$col` tinyint(1) NULL DEFAULT NULL");
+            }
+        }
+        if (!$DB->fieldExists($table, 'task_completion_templates_id')) {
+            $DB->doQuery("ALTER TABLE `$table` ADD COLUMN `task_completion_templates_id` int {$sign} NOT NULL DEFAULT 0");
         }
     }
 

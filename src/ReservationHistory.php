@@ -1,20 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Histórico de quem criou/editou/cancelou cada reserva.
- *
- * `Reservation` não tem histórico nativo (`$dohistory` não é ligado pelo
- * core para este itemtype), então isto não duplica nada — é a única
- * trilha que existe. Alimentado pelos hooks `item_add`/`item_update`/
- * `item_purge` registrados em `setup.php` (`plugin_init_refactorytools()`),
- * não pelos endpoints do plugin diretamente: assim uma edição feita pelo
- * formulário NATIVO de reserva (que o plugin não controla) também entra no
- * histórico.
- */
+/** Histórico de quem criou/editou/cancelou cada reserva. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use DBConnection;
 use Migration;
@@ -30,7 +18,7 @@ final class ReservationHistory
 
     public static function getTable(): string
     {
-        return 'glpi_plugin_refactorytools_reservation_history';
+        return 'glpi_plugin_pellissariplus_reservation_history';
     }
 
     public static function install(Migration $migration): void
@@ -81,10 +69,7 @@ final class ReservationHistory
         }
     }
 
-    /**
-     * Grava uma entrada — chamado pelos hooks em hook.php, nunca direto por
-     * um endpoint do plugin (ver o comentário da classe).
-     */
+    /** Grava uma entrada — chamado pelos hooks em hook.php, nunca direto por um endpoint do plugin (ver o comentário da classe). */
     public static function log(Reservation $reservation, string $action): void
     {
         /** @var \DBmysql $DB */
@@ -104,7 +89,7 @@ final class ReservationHistory
         $DB->insert(self::getTable(), [
             'reservations_id' => (int) ($fields['id'] ?? 0),
             'action'          => $action,
-            'users_id_author' => (int) (Session::getLoginUserID() ?: 0), // 0 = ação automática (cron/API sem sessão)
+            'users_id_author' => (int) (Session::getLoginUserID() ?: 0),
             'users_id_owner'  => (int) ($fields['users_id'] ?? 0),
             'item_label'      => $item_label,
             'begin'           => $fields['begin'] ?? null,

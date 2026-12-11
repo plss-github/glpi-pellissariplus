@@ -1,50 +1,105 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Rotinas de instalação e desinstalação.
- */
+/** Rotinas de instalação e desinstalação. */
 
-use GlpiPlugin\Refactorytools\EntityConfig;
-use GlpiPlugin\Refactorytools\EventNoteItem;
-use GlpiPlugin\Refactorytools\NotificationTargetEventNoteItem;
-use GlpiPlugin\Refactorytools\EventNotes;
-use GlpiPlugin\Refactorytools\EventTypes;
-use GlpiPlugin\Refactorytools\KanbanPrefs;
-use GlpiPlugin\Refactorytools\MeetingGuest;
-use GlpiPlugin\Refactorytools\ReservationBehalf;
-use GlpiPlugin\Refactorytools\ReservationHistory;
-use GlpiPlugin\Refactorytools\ReservationHistoryCron;
-use GlpiPlugin\Refactorytools\Right;
-use GlpiPlugin\Refactorytools\Settings;
-use GlpiPlugin\Refactorytools\Share;
-use GlpiPlugin\Refactorytools\TaskCategoryConfig;
-use GlpiPlugin\Refactorytools\TaskCompletionTemplate;
-use GlpiPlugin\Refactorytools\TaskSequence;
-use GlpiPlugin\Refactorytools\UserColors;
-use GlpiPlugin\Refactorytools\VisitLink;
+use GlpiPlugin\Pellissariplus\CustomEventTypes;
+use GlpiPlugin\Pellissariplus\EntityConfig;
+use GlpiPlugin\Pellissariplus\EventNoteItem;
+use GlpiPlugin\Pellissariplus\NotificationTargetEventNoteItem;
+use GlpiPlugin\Pellissariplus\EventNotes;
+use GlpiPlugin\Pellissariplus\EventTypes;
+use GlpiPlugin\Pellissariplus\KanbanPrefs;
+use GlpiPlugin\Pellissariplus\KbApproval;
+use GlpiPlugin\Pellissariplus\KbProposalItem;
+use GlpiPlugin\Pellissariplus\NotificationTargetKbProposalItem;
+use GlpiPlugin\Pellissariplus\Service\KbApprovalService;
+use GlpiPlugin\Pellissariplus\MeetingGuest;
+use GlpiPlugin\Pellissariplus\ReservationBehalf;
+use GlpiPlugin\Pellissariplus\ReservationHistory;
+use GlpiPlugin\Pellissariplus\ReservationHistoryCron;
+use GlpiPlugin\Pellissariplus\Right;
+use GlpiPlugin\Pellissariplus\Settings;
+use GlpiPlugin\Pellissariplus\Share;
+use GlpiPlugin\Pellissariplus\TaskCategoryConfig;
+use GlpiPlugin\Pellissariplus\TaskCompletionTemplate;
+use GlpiPlugin\Pellissariplus\TaskManager;
+use GlpiPlugin\Pellissariplus\TaskState;
+use GlpiPlugin\Pellissariplus\UserColors;
+use GlpiPlugin\Pellissariplus\VisitLink;
 
-/**
- * Instalação.
- *
- * O GLPI chama esta função também a cada ATUALIZAÇÃO de versão do plugin, não
- * só na primeira instalação — por isso tudo aqui precisa ser idempotente.
- */
-function plugin_refactorytools_install(): bool
+/** Instalação. */
+function plugin_pellissariplus_install(): bool
 {
     /** @var \DBmysql $DB */
     global $DB;
 
-    $migration = new Migration(PLUGIN_REFACTORYTOOLS_VERSION);
+    $migration = new Migration(PLUGIN_PELLISSARIPLUS_VERSION);
 
-    // Rename do plugin (planner -> refactorytools): linhas que outras
-    // tabelas do CORE guardam contra as classes/o direito deste plugin pelo
-    // nome/itemtype ANTIGO ("GlpiPlugin\Planner\...", 'plugin_planner_planning')
-    // precisam apontar para o nome NOVO, senão a instalação parece "zerada"
-    // (direitos voltando a 0, notificação duplicada) mesmo com os dados das
-    // tabelas próprias preservados pelos ::install() abaixo.
-    plugin_refactorytools_migrate_from_planner();
+    $old_prefix = 'glpi_plugin_refactorytools_';
+    $new_prefix = 'glpi_plugin_pellissariplus_';
+    $rename_tables = [
+        'shares', 'notes', 'kanbanprefs', 'visit_links',
+        'meetingguests', 'reservation_history', 'reservation_behalf',
+        'entityconfigs', 'taskcategoryconfigs', 'taskcompletiontemplates',
+    ];
+    foreach ($rename_tables as $suffix) {
+        $old_t = $old_prefix . $suffix;
+        $new_t = $new_prefix . $suffix;
+        if ($DB->tableExists($old_t) && !$DB->tableExists($new_t)) {
+            $DB->doQuery("RENAME TABLE `{$old_t}` TO `{$new_t}`");
+        }
+    }
+
+    $old_ctx = 'plugin:refactorytools';
+    $new_ctx = 'plugin:pellissariplus';
+    $old_cfg = Config::getConfigurationValues($old_ctx);
+    if (!empty($old_cfg)) {
+        $new_cfg = Config::getConfigurationValues($new_ctx);
+        if (empty($new_cfg)) {
+            Config::setConfigurationValues($new_ctx, $old_cfg);
+        }
+    }
+
+    if ($DB->tableExists('glpi_profilerights')) {
+        $DB->update('glpi_profilerights',
+            ['name' => 'plugin_pellissariplus_planning'],
+            ['name' => 'plugin_refactorytools_planning']
+        );
+    }
+
+    $old_prefix2 = 'glpi_plugin_refactory_';
+    $new_prefix2 = 'glpi_plugin_pellissariplus_';
+    $rename_tables2 = [
+        'shares', 'notes', 'kanbanprefs', 'visit_links',
+        'meetingguests', 'reservation_history', 'reservation_behalf',
+        'entityconfigs', 'taskcategoryconfigs', 'taskcompletiontemplates',
+    ];
+    foreach ($rename_tables2 as $suffix) {
+        $old_t2 = $old_prefix2 . $suffix;
+        $new_t2 = $new_prefix2 . $suffix;
+        if ($DB->tableExists($old_t2) && !$DB->tableExists($new_t2)) {
+            $DB->doQuery("RENAME TABLE `{$old_t2}` TO `{$new_t2}`");
+        }
+    }
+
+    $old_ctx2 = 'plugin:refactory';
+    $new_ctx2 = 'plugin:pellissariplus';
+    $old_cfg2 = Config::getConfigurationValues($old_ctx2);
+    if (!empty($old_cfg2)) {
+        $new_cfg2 = Config::getConfigurationValues($new_ctx2);
+        if (empty($new_cfg2)) {
+            Config::setConfigurationValues($new_ctx2, $old_cfg2);
+        }
+    }
+
+    if ($DB->tableExists('glpi_profilerights')) {
+        $DB->update('glpi_profilerights',
+            ['name' => 'plugin_pellissariplus_planning'],
+            ['name' => 'plugin_refactory_planning']
+        );
+    }
+
+    plugin_pellissariplus_migrate_from_planner();
 
     Share::install($migration);
     EventNotes::install($migration);
@@ -54,27 +109,35 @@ function plugin_refactorytools_install(): bool
     ReservationHistory::install($migration);
     ReservationBehalf::install($migration);
     EntityConfig::install($migration);
+    CustomEventTypes::install($migration);
     TaskCategoryConfig::install($migration);
     TaskCompletionTemplate::install($migration);
-    TaskSequence::install($migration);
+    TaskState::install($migration);
+    KbApproval::install($migration);
+
+    if ($DB->tableExists('glpi_plugin_pellissariplus_tasksequences')) {
+        $DB->dropTable('glpi_plugin_pellissariplus_tasksequences');
+    }
 
     $migration->executeMigration();
 
-    CronTask::Register('refactorytools', 'clearhistory', DAY_TIMESTAMP, [
+    if ($DB->tableExists('glpi_crontasks')) {
+        $DB->update('glpi_crontasks',
+            ['itemtype' => 'pellissariplus'],
+            ['itemtype' => 'refactorytools']
+        );
+
+        $DB->update('glpi_crontasks',
+            ['itemtype' => 'pellissariplus'],
+            ['itemtype' => 'refactory']
+        );
+    }
+
+    CronTask::Register('pellissariplus', 'clearhistory', DAY_TIMESTAMP, [
         'comment' => '',
         'mode'    => CronTask::MODE_INTERNAL,
     ]);
 
-    // Migração única 1.0.6 → 1.0.7: o check de `reservation_history_visible_to_all`
-    // foi ignorado na 1.0.6 (sempre liberava acesso a todos). Ao restaurar o check
-    // na 1.0.7, forçamos '1' em instalações que ainda têm o valor padrão antigo '0',
-    // preservando o comportamento efetivo que os usuários já conheciam.
-    //
-    // Usa uma flag de config em vez de ler `glpi_plugins.version`, porque o GLPI
-    // pode gravar a nova versão na tabela antes ou depois de chamar install() —
-    // comportamento interno não documentado que tornaria o guard baseado em versão
-    // não confiável. A flag é gravada uma única vez e nunca sobrescreve uma '0'
-    // escolhida intencionalmente pelo admin após a migração ter rodado.
     $mig_flag = 'migration_history_visible_1_0_7_done';
     $mig_done = Config::getConfigurationValues(Settings::CONTEXT, [$mig_flag]);
     if (!isset($mig_done[$mig_flag])) {
@@ -85,52 +148,37 @@ function plugin_refactorytools_install(): bool
         Config::setConfigurationValues(Settings::CONTEXT, [$mig_flag => '1']);
     }
 
-    // A cor de tipo de compromisso deixou de ser personalizável por usuário
-    // (ver `EventProvider::getTypeColor()`): só o administrador define, para
-    // "vermelho" continuar significando a mesma coisa para quem olha a
-    // agenda de outra pessoa. `uninstall()` aqui, e não mais `install()`
-    // acima, existe para limpar a tabela de quem já tinha o plugin —
-    // idempotente (`DROP TABLE IF EXISTS`), então rodar em toda atualização
-    // não tem efeito depois da primeira vez.
     UserColors::uninstall();
 
-    // `ProfileRight::addProfileRights()` cria a linha do direito com rights=0
-    // ("sem acesso") para TODOS os perfis existentes. Sem isso, a matriz de
-    // direitos mostraria o valor como indefinido em vez de "sem acesso".
-    //
-    // O guard existe porque, numa reinstalação/atualização, a linha já existe
-    // e um segundo INSERT quebraria com erro de chave duplicada.
     if (countElementsInTable('glpi_profilerights', ['name' => Right::NAME]) === 0) {
         ProfileRight::addProfileRights([Right::NAME]);
 
-        // Sem isto, nem quem instalou o plugin consegue abrir a tela até
-        // entrar em Administração > Perfis e marcar as permissões à mão.
         foreach (Profile::getSuperAdminProfilesId() as $profiles_id) {
             ProfileRight::updateProfileRights($profiles_id, [Right::NAME => Right::all()]);
         }
+    } elseif ($DB->tableExists('glpi_profilerights')) {
+        // Upgrade 2.1.0: concede os bits novos (configs de tarefa, aprovadores de KB,
+        // relatórios de reserva) aos perfis Super-Admin que já tinham o plugin. Idempotente.
+        foreach (Profile::getSuperAdminProfilesId() as $profiles_id) {
+            $row = $DB->request([
+                'FROM'  => 'glpi_profilerights',
+                'WHERE' => ['profiles_id' => $profiles_id, 'name' => Right::NAME],
+                'LIMIT' => 1,
+            ])->current();
+            if (!$row) {
+                continue;
+            }
+            $current = (int) $row['rights'];
+            $wanted  = $current | Right::addedIn210();
+            if ($wanted !== $current) {
+                $DB->update('glpi_profilerights', ['rights' => $wanted], [
+                    'profiles_id' => $profiles_id,
+                    'name'        => Right::NAME,
+                ]);
+            }
+        }
     }
 
-    // Grava os defaults de configuração explicitamente, para que a tela de
-    // configuração mostre o estado real desde a primeira abertura em vez de
-    // valores que só existem em memória.
-    //
-    // SÓ para as chaves que AINDA NÃO EXISTEM no `glpi_configs`: esta função
-    // roda de novo em toda ATUALIZAÇÃO de versão (não só na instalação), e
-    // `Config::setConfigurationValues()` faz UPDATE/INSERT cego — passar
-    // `Settings::getDefaults()` inteiro aqui, como este código fazia antes,
-    // reescrevia por cima de QUALQUER configuração já feita pelo
-    // administrador (cores de tipo/aparelho, "qualquer um pode
-    // editar/cancelar", etc.) a cada bump de versão, voltando tudo pro
-    // padrão de fábrica silenciosamente. `array_diff_key` contra o que já
-    // está gravado é o que evita isso.
-    //
-    // Os 3 IDs de categoria continuam de fora por um motivo à parte: um
-    // `getDefaults()` sempre traz esses 3 campos como string vazia, e
-    // `plugin_refactorytools_seed_event_categories()` decide se recria a
-    // categoria com base em não achar um ID válido — se entrassem aqui
-    // (mesmo só nas chaves ausentes, o que nunca seria o caso depois da
-    // primeira instalação) o efeito seria o mesmo problema de sempre: uma
-    // categoria NOVA a cada atualização.
     $defaults = Settings::getDefaults();
     foreach (['category_internal_id', 'category_travel_id', 'category_meeting_id', 'category_visit_id'] as $key) {
         unset($defaults[$key]);
@@ -138,32 +186,19 @@ function plugin_refactorytools_install(): bool
     $already_set = Config::getConfigurationValues(Settings::CONTEXT, array_keys($defaults));
     Settings::save(array_diff_key($defaults, $already_set));
 
-    // Só depois de os defaults estarem gravados (e os 3 campos de categoria
-    // preservados, por não terem sido tocados acima) é que a semeadura roda —
-    // ela lê o ID atual antes de decidir se precisa criar a categoria.
-    plugin_refactorytools_seed_event_categories();
+    plugin_pellissariplus_seed_event_categories();
 
-    plugin_refactorytools_seed_note_notification();
+    plugin_pellissariplus_seed_note_notification();
 
-    plugin_refactorytools_check_reservation_integrity();
+    plugin_pellissariplus_seed_kb_notifications();
+
+    plugin_pellissariplus_check_reservation_integrity();
 
     return true;
 }
 
-/**
- * Só REGISTRA (nunca apaga) reservas cujo itemtype não resolve mais para uma
- * classe existente — ex.: uma Definição de Ativo que virou outro nome ou foi
- * removida. `ReservationItem`/`Reservation` são tabelas do CORE, e nada neste
- * plugin ou no `hook.php` do core as apaga numa atualização; a única forma de
- * uma reserva "sumir" é o itemtype dela parar de existir, o que só quem
- * mexeu na Definição de Ativo pode ter causado — não este plugin.
- *
- * Roda a cada instalação/atualização (é chamada de dentro de
- * `plugin_refactorytools_install()`) para que o problema apareça no log assim
- * que acontecer, em vez de só quando alguém notar uma reserva "sumida" na
- * tela.
- */
-function plugin_refactorytools_check_reservation_integrity(): void
+/** Só REGISTRA (nunca apaga) reservas cujo itemtype não resolve mais para uma classe existente — ex.: uma Definição de Ativo que virou outro nome ou foi removida. `ReservationItem`/`Reservation` são tabelas do CORE, e nada neste plugin ou no `hook.php` do core as apaga numa atualização; a única forma de uma reserva "sumir" é o itemtype dela parar de existir, o que só quem mexeu na Definição de Ativo pode ter causado — não este plugin. */
+function plugin_pellissariplus_check_reservation_integrity(): void
 {
     /** @var \DBmysql $DB */
     global $DB;
@@ -188,7 +223,7 @@ function plugin_refactorytools_check_reservation_integrity(): void
         $count = countElementsInTable('glpi_reservationitems', ['itemtype' => $itemtype]);
 
         Toolbox::logInFile(
-            'refactorytools',
+            'pellissariplus',
             sprintf(
                 "%d reservable item(s) and their reservations reference itemtype '%s', which no longer "
                 . "resolves to a class (likely a renamed/removed Asset Definition). Nothing was deleted; "
@@ -200,24 +235,8 @@ function plugin_refactorytools_check_reservation_integrity(): void
     }
 }
 
-/**
- * Ajusta, pelo NOME/ITEMTYPE antigo, o que outras tabelas do core já tinham
- * gravado quando o plugin ainda se chamava "planner". Roda toda vez
- * (idempotente: cada UPDATE já não encontra mais linhas com o nome antigo
- * depois da primeira execução) — sem isto:
- *
- *   - `glpi_profilerights` continuaria com a linha `plugin_planner_planning`;
- *     o guard de `addProfileRights()` logo abaixo não reconheceria
- *     `plugin_refactorytools_planning` como já existente e criaria uma linha
- *     NOVA com direitos ZERADOS para todo perfil, sem herdar o que já tinha
- *     sido configurado.
- *   - `glpi_notifications`/`glpi_notificationtemplates` continuariam
- *     apontando para o itemtype `GlpiPlugin\Planner\EventNoteItem`; o guard
- *     de `plugin_refactorytools_seed_note_notification()` não acharia
- *     `GlpiPlugin\Refactorytools\EventNoteItem` e criaria um modelo
- *     duplicado, deixando o antigo órfão (itemtype que não existe mais).
- */
-function plugin_refactorytools_migrate_from_planner(): void
+/** Ajusta, pelo nome/itemtype antigo, o que outras tabelas do core gravaram quando o plugin se chamava "planner". Idempotente. */
+function plugin_pellissariplus_migrate_from_planner(): void
 {
     /** @var \DBmysql $DB */
     global $DB;
@@ -240,14 +259,8 @@ function plugin_refactorytools_migrate_from_planner(): void
     }
 }
 
-/**
- * Cria o modelo de notificação "nova nota" — sem isto, o administrador
- * precisaria montar o modelo à mão em Configuração > Notificações antes de
- * qualquer e-mail sair. Idempotente: só cria se ainda não existir uma
- * `Notification` para este itemtype+evento (checagem por linha, não por
- * versão — mais simples e sobrevive a uma reinstalação fora de ordem).
- */
-function plugin_refactorytools_seed_note_notification(): void
+/** Cria o modelo de notificação "nova nota" — sem isto, o administrador precisaria montar o modelo à mão em Configuração > Notificações antes de qualquer e-mail sair. Idempotente: só cria se ainda não existir uma `Notification` para este itemtype+evento (checagem por linha, não por versão — mais simples e sobrevive a uma reinstalação fora de ordem). */
+function plugin_pellissariplus_seed_note_notification(): void
 {
     /** @var \DBmysql $DB */
     global $DB;
@@ -267,7 +280,7 @@ function plugin_refactorytools_seed_note_notification(): void
 
     $template = new NotificationTemplate();
     $templates_id = $template->add([
-        'name'     => __('RefactoryTools: new note', 'refactorytools'),
+        'name'     => __('Pellissari Plus: new note', 'pellissariplus'),
         'itemtype' => $itemtype,
     ]);
 
@@ -278,14 +291,13 @@ function plugin_refactorytools_seed_note_notification(): void
     $translation    = new NotificationTemplateTranslation();
     $translation_id = $translation->add([
         'notificationtemplates_id' => $templates_id,
-        // Vazio = modelo padrão, usado por qualquer idioma sem tradução
-        // própria — é a mesma convenção do core.
+
         'language'     => '',
-        'subject'      => __('A note was added to your schedule', 'refactorytools'),
-        'content_text' => "##refactorytoolsnote.author##\n\n##refactorytoolsnote.content_text##\n\n##refactorytoolsnote.url##",
-        'content_html' => '<p><strong>##refactorytoolsnote.author##</strong></p>'
-            . '<p>##refactorytoolsnote.content##</p>'
-            . '<p><a href="##refactorytoolsnote.url##">##refactorytoolsnote.url##</a></p>',
+        'subject'      => __('A note was added to your schedule', 'pellissariplus'),
+        'content_text' => "##refactorynote.author##\n\n##refactorynote.content_text##\n\n##refactorynote.url##",
+        'content_html' => '<p><strong>##refactorynote.author##</strong></p>'
+            . '<p>##refactorynote.content##</p>'
+            . '<p><a href="##refactorynote.url##">##refactorynote.url##</a></p>',
     ]);
 
     if (!$translation_id) {
@@ -295,13 +307,11 @@ function plugin_refactorytools_seed_note_notification(): void
 
     $notification = new Notification();
     $notifications_id = $notification->add([
-        'name'         => __('RefactoryTools: new note', 'refactorytools'),
+        'name'         => __('Pellissari Plus: new note', 'pellissariplus'),
         'itemtype'     => $itemtype,
         'event'        => $event,
         'is_active'    => 1,
-        // Entidade raiz + recursivo: vale para a instalação inteira, não só
-        // para quem estiver na entidade raiz no momento em que a nota for
-        // gravada.
+
         'entities_id'  => 0,
         'is_recursive' => 1,
     ]);
@@ -317,14 +327,6 @@ function plugin_refactorytools_seed_note_notification(): void
         'mode'                     => Notification_NotificationTemplate::MODE_MAIL,
     ]);
 
-    // Quem recebe: sem esta linha em `glpi_notificationtargets`, a
-    // notificação existiria mas não teria destinatário nenhum — é essa
-    // tabela, não os métodos de `NotificationTarget`, que
-    // `NotificationEventAbstract::raise()` lê para saber para quem mandar
-    // (ver `NotificationTargetEventNoteItem::TARGET_OWNER`). INSERT direto,
-    // e não `(new NotificationTarget())->add()`, porque essa classe também
-    // é a base de toda a lógica de RESOLUÇÃO de destinatário (o que este
-    // arquivo não quer executar aqui) — a tabela é só 4 colunas simples.
     $DB->insert('glpi_notificationtargets', [
         'items_id'         => NotificationTargetEventNoteItem::TARGET_OWNER,
         'type'             => Notification::USER_TYPE,
@@ -333,15 +335,113 @@ function plugin_refactorytools_seed_note_notification(): void
     ]);
 }
 
-/**
- * Desinstalação: remove a tabela, o direito e a configuração.
- *
- * O direito é removido de todos os perfis: deixá-lo para trás povoaria a
- * matriz de direitos com uma linha órfã que nenhuma tela do GLPI sabe mais
- * explicar.
- */
-function plugin_refactorytools_uninstall(): bool
+/** Cria os modelos de notificação do fluxo de validação de bases: aviso ao(s) aprovador(es) numa nova proposta e devolutiva ao autor quando decidida. Idempotente por itemtype+evento. */
+function plugin_pellissariplus_seed_kb_notifications(): void
 {
+    $itemtype = KbProposalItem::class;
+
+    $events = [
+        'kb_proposed' => [
+            'name'    => __('Pellissari Plus: knowledge base change submitted', 'pellissariplus'),
+            'subject' => __('A knowledge base change is waiting for your approval', 'pellissariplus'),
+            'target'  => NotificationTargetKbProposalItem::TARGET_APPROVERS,
+            'text'    => "##kbproposal.title##\n##kbproposal.author##\n\n##kbproposal.url##",
+            'html'    => '<p><strong>##kbproposal.title##</strong></p>'
+                . '<p>##kbproposal.author##</p>'
+                . '<p><a href="##kbproposal.url##">##kbproposal.url##</a></p>',
+        ],
+        'kb_decided' => [
+            'name'    => __('Pellissari Plus: knowledge base change decided', 'pellissariplus'),
+            'subject' => __('Your knowledge base change was reviewed', 'pellissariplus'),
+            'target'  => NotificationTargetKbProposalItem::TARGET_EDITOR,
+            'text'    => "##kbproposal.title##\n##kbproposal.status##\n\n##kbproposal.comment##\n\n##kbproposal.url##",
+            'html'    => '<p><strong>##kbproposal.title##</strong> — ##kbproposal.status##</p>'
+                . '<p>##kbproposal.comment##</p>'
+                . '<p><a href="##kbproposal.url##">##kbproposal.url##</a></p>',
+        ],
+    ];
+
+    foreach ($events as $event => $cfg) {
+        plugin_pellissariplus_seed_one_notification($itemtype, $event, $cfg);
+    }
+}
+
+/**
+ * @param array{name: string, subject: string, target: int, text: string, html: string} $cfg
+ */
+function plugin_pellissariplus_seed_one_notification(string $itemtype, string $event, array $cfg): void
+{
+    /** @var \DBmysql $DB */
+    global $DB;
+
+    $existing = $DB->request([
+        'FROM'  => Notification::getTable(),
+        'WHERE' => ['itemtype' => $itemtype, 'event' => $event],
+        'LIMIT' => 1,
+    ])->current();
+
+    if ($existing) {
+        return;
+    }
+
+    $template = new NotificationTemplate();
+    $templates_id = $template->add([
+        'name'     => $cfg['name'],
+        'itemtype' => $itemtype,
+    ]);
+
+    if (!$templates_id) {
+        return;
+    }
+
+    $translation = new NotificationTemplateTranslation();
+    $translation_id = $translation->add([
+        'notificationtemplates_id' => $templates_id,
+        'language'     => '',
+        'subject'      => $cfg['subject'],
+        'content_text' => $cfg['text'],
+        'content_html' => $cfg['html'],
+    ]);
+
+    if (!$translation_id) {
+        $template->delete(['id' => $templates_id], true);
+        return;
+    }
+
+    $notification = new Notification();
+    $notifications_id = $notification->add([
+        'name'         => $cfg['name'],
+        'itemtype'     => $itemtype,
+        'event'        => $event,
+        'is_active'    => 1,
+        'entities_id'  => 0,
+        'is_recursive' => 1,
+    ]);
+
+    if (!$notifications_id) {
+        return;
+    }
+
+    $link = new Notification_NotificationTemplate();
+    $link->add([
+        'notifications_id'         => $notifications_id,
+        'notificationtemplates_id' => $templates_id,
+        'mode'                     => Notification_NotificationTemplate::MODE_MAIL,
+    ]);
+
+    $DB->insert('glpi_notificationtargets', [
+        'items_id'         => $cfg['target'],
+        'type'             => Notification::USER_TYPE,
+        'notifications_id' => $notifications_id,
+        'is_exclusion'     => 0,
+    ]);
+}
+
+/** Desinstalação: remove a tabela, o direito e a configuração. */
+function plugin_pellissariplus_uninstall(): bool
+{
+    global $DB;
+
     Share::uninstall();
     UserColors::uninstall();
     EventNotes::uninstall();
@@ -351,9 +451,15 @@ function plugin_refactorytools_uninstall(): bool
     ReservationHistory::uninstall();
     ReservationBehalf::uninstall();
     EntityConfig::uninstall();
+    CustomEventTypes::uninstall();
     TaskCategoryConfig::uninstall();
     TaskCompletionTemplate::uninstall();
-    TaskSequence::uninstall();
+    TaskState::uninstall();
+    KbApproval::uninstall();
+
+    if ($DB->tableExists('glpi_plugin_pellissariplus_tasksequences')) {
+        $DB->dropTable('glpi_plugin_pellissariplus_tasksequences');
+    }
 
     ProfileRight::deleteProfileRights([Right::NAME]);
 
@@ -362,19 +468,8 @@ function plugin_refactorytools_uninstall(): bool
     return true;
 }
 
-/**
- * Cria as 3 categorias de evento (`PlanningEventCategory`) que distinguem
- * Evento Interno, Viagem e Reunião de um Evento Externo genérico — ver
- * `EventTypes`. Rodado a cada instalação/atualização (`plugin_refactorytools_install`
- * roda nos dois casos), por isso é preciso não duplicar numa reinstalação:
- * cada categoria só é criada se a configuração ainda não guarda um ID válido
- * para ela.
- *
- * "Válido" aqui checa se a linha ainda EXISTE, não só se o ID está gravado —
- * um administrador pode ter apagado a categoria manualmente, e nesse caso
- * o plugin recria em vez de continuar apontando para um ID morto.
- */
-function plugin_refactorytools_seed_event_categories(): void
+/** Cria as 3 categorias de evento (`PlanningEventCategory`) que distinguem Evento Interno, Viagem e Reunião de um Evento Externo genérico — ver `EventTypes`. Rodado a cada instalação/atualização (`plugin_pellissariplus_install` roda nos dois casos), por isso é preciso não duplicar numa reinstalação: cada categoria só é criada se a configuração ainda não guarda um ID válido para ela. */
+function plugin_pellissariplus_seed_event_categories(): void
 {
     $variants = [EventTypes::EVENT_INTERNAL, EventTypes::EVENT_TRAVEL, EventTypes::EVENT_MEETING, EventTypes::EVENT_VISIT];
 
@@ -391,7 +486,7 @@ function plugin_refactorytools_seed_event_categories(): void
         $category = new PlanningEventCategory();
         $new_id   = $category->add([
             'name'    => EventTypes::seedCategoryName($variant),
-            'comment' => __('Created by the Pellissari RefactoryTools plugin to tell this event type apart.', 'refactorytools'),
+            'comment' => __('Created by the Pellissari Plus plugin to tell this event type apart.', 'pellissariplus'),
         ]);
 
         if ($new_id) {
@@ -405,19 +500,15 @@ function plugin_refactorytools_seed_event_categories(): void
  *
  * @return array<string, string>
  */
-function plugin_refactorytools_getrights(): array
+function plugin_pellissariplus_getrights(): array
 {
     return [
-        Right::NAME => __('Planning (Pellissari RefactoryTools)', 'refactorytools'),
+        Right::NAME => __('Planning (Pellissari Plus)', 'pellissariplus'),
     ];
 }
 
-/**
- * Histórico de reservas (ver `ReservationHistory`) — os três hooks abaixo
- * cobrem criar, editar e cancelar/apagar, INCLUSIVE pelo formulário nativo
- * de reserva, que o plugin não controla diretamente.
- */
-function plugin_refactorytools_reservation_pre_add(Reservation $item): void
+/** Histórico de reservas (ver `ReservationHistory`) — os três hooks abaixo cobrem criar, editar e cancelar/apagar, INCLUSIVE pelo formulário nativo de reserva, que o plugin não controla diretamente. */
+function plugin_pellissariplus_reservation_pre_add(Reservation $item): void
 {
     $for_id = ReservationBehalf::getPendingForUserId();
     if ($for_id > 0) {
@@ -425,7 +516,7 @@ function plugin_refactorytools_reservation_pre_add(Reservation $item): void
     }
 }
 
-function plugin_refactorytools_reservation_add(Reservation $reservation): void
+function plugin_pellissariplus_reservation_add(Reservation $reservation): void
 {
     ReservationHistory::log($reservation, ReservationHistory::ACTION_ADD);
     if (ReservationBehalf::hasPending()) {
@@ -436,12 +527,398 @@ function plugin_refactorytools_reservation_add(Reservation $reservation): void
     }
 }
 
-function plugin_refactorytools_reservation_update(Reservation $reservation): void
+function plugin_pellissariplus_reservation_update(Reservation $reservation): void
 {
     ReservationHistory::log($reservation, ReservationHistory::ACTION_UPDATE);
 }
 
-function plugin_refactorytools_reservation_purge(Reservation $reservation): void
+function plugin_pellissariplus_reservation_purge(Reservation $reservation): void
 {
     ReservationHistory::log($reservation, ReservationHistory::ACTION_PURGE);
+}
+
+/** ITEM_ADD / ITEM_UPDATE de uma validação ITIL (Ticket/Change/Problem): propaga a decisão da etapa para as validações que ficariam presas em "aguardando". */
+function plugin_pellissariplus_validation_answered(CommonDBTM $item): void
+{
+    \GlpiPlugin\Pellissariplus\Service\ApprovalService::mirrorStepDecision($item);
+}
+
+/** PRE_ITEM_UPDATE de KnowbaseItem: se a base tem aprovadores e quem edita não é aprovador, represa a mudança de conteúdo como proposta pendente. */
+function plugin_pellissariplus_kb_pre_update(KnowbaseItem $item): void
+{
+    if (!KbApproval::isEnabled()) {
+        return;
+    }
+
+    $kb_id = (int) ($item->fields['id'] ?? 0);
+    if ($kb_id <= 0 || !KbApproval::hasApprovers($kb_id)) {
+        return;
+    }
+
+    $me = (int) Session::getLoginUserID();
+    if ($me <= 0 || KbApproval::isApprover($kb_id, $me)) {
+        return;
+    }
+
+    $old_name   = (string) ($item->fields['name'] ?? '');
+    $old_answer = (string) ($item->fields['answer'] ?? '');
+    $new_name   = isset($item->input['name']) ? (string) $item->input['name'] : $old_name;
+    $new_answer = isset($item->input['answer']) ? (string) $item->input['answer'] : $old_answer;
+
+    $changed = (isset($item->input['name']) && trim($new_name) !== trim($old_name))
+        || (isset($item->input['answer']) && trim($new_answer) !== trim($old_answer));
+
+    if (!$changed) {
+        return;
+    }
+
+    unset($item->input['name'], $item->input['answer']);
+
+    if (KbApproval::hasPendingProposal($kb_id)) {
+        Session::addMessageAfterRedirect(
+            htmlescape(__('This knowledge base already has a change waiting for approval. Your edit was not saved.', 'pellissariplus')),
+            false,
+            WARNING
+        );
+        return;
+    }
+
+    KbApprovalService::propose($kb_id, $me, $old_name, $old_answer, $new_name, $new_answer);
+
+    Session::addMessageAfterRedirect(
+        htmlescape(__('Your change was submitted for approval and will be published once approved.', 'pellissariplus')),
+        false,
+        INFO
+    );
+}
+
+/** Rótulo legível do alvo (público-alvo) de uma base, para exibir na proposta. */
+function plugin_pellissariplus_kb_target_label(string $itemtype, int $items_id): string
+{
+    $target_class = match ($itemtype) {
+        KnowbaseItem_User::class    => User::class,
+        Group_KnowbaseItem::class   => Group::class,
+        KnowbaseItem_Profile::class => Profile::class,
+        Entity_KnowbaseItem::class  => Entity::class,
+        default                     => null,
+    };
+    if ($target_class === null) {
+        return '#' . $items_id;
+    }
+
+    $obj = new $target_class();
+    if (!$obj->getFromDB($items_id)) {
+        return $target_class::getTypeName(1) . ' #' . $items_id;
+    }
+
+    $name = method_exists($obj, 'getFriendlyName')
+        ? (string) $obj->getFriendlyName()
+        : (string) ($obj->fields['completename'] ?? $obj->fields['name'] ?? ('#' . $items_id));
+
+    return $target_class::getTypeName(1) . ': ' . $name;
+}
+
+/**
+ * Guarda comum dos alvos (público-alvo) de uma base: quando um não-aprovador tenta
+ * adicionar/remover um alvo de uma base com aprovadores, a ação é retida como proposta.
+ */
+function plugin_pellissariplus_kb_target_guard(CommonDBTM $item, string $action): void
+{
+    if (!KbApproval::isEnabled() || KbApproval::$suspendTargetGuard) {
+        return;
+    }
+
+    $itemtype = get_class($item);
+    $fk = KbApproval::targetTypes()[$itemtype] ?? null;
+    if ($fk === null) {
+        return;
+    }
+
+    $src   = $action === KbApproval::TARGET_ADD ? ($item->input ?? []) : ($item->fields ?? []);
+    $kb_id = (int) ($src['knowbaseitems_id'] ?? 0);
+    if ($kb_id <= 0 || !KbApproval::hasApprovers($kb_id)) {
+        return;
+    }
+
+    // Para entidade, o alvo pode ser a entidade raiz (id 0) ou "sem restrição"
+    // (entities_id nulo/'NULL' + no_entity_restriction); captura is_recursive.
+    $is_entity = $itemtype === \Entity_KnowbaseItem::class;
+    $extra     = [];
+    if ($is_entity) {
+        $raw_ent     = $src['entities_id'] ?? null;
+        $no_restrict = !empty($src['no_entity_restriction'])
+            || $raw_ent === null || $raw_ent === '' || $raw_ent === 'NULL';
+        $items_id    = $no_restrict ? 0 : (int) $raw_ent;
+        $extra       = [
+            'is_recursive'          => (int) ($src['is_recursive'] ?? 0),
+            'no_entity_restriction' => $no_restrict ? 1 : 0,
+        ];
+        $valid = true; // entidade sempre tem alvo (raiz, filha ou sem restrição)
+    } else {
+        $items_id = (int) ($src[$fk] ?? 0);
+        if (\in_array($itemtype, [\Group_KnowbaseItem::class, \KnowbaseItem_Profile::class], true)) {
+            $extra = ['is_recursive' => (int) ($src['is_recursive'] ?? 0)];
+        }
+        $valid = $items_id > 0;
+    }
+    if (!$valid) {
+        return;
+    }
+
+    $me = (int) Session::getLoginUserID();
+    if ($me <= 0 || KbApproval::isApprover($kb_id, $me)) {
+        return;
+    }
+
+    // Retém a ação (cancela o add/purge nativo).
+    $item->input = false;
+
+    if (KbApproval::hasPendingTarget($kb_id, $itemtype, $items_id, $action)) {
+        Session::addMessageAfterRedirect(
+            htmlescape(__('This target change is already waiting for approval.', 'pellissariplus')),
+            false,
+            WARNING
+        );
+        return;
+    }
+
+    $label = ($is_entity && !empty($extra['no_entity_restriction']))
+        ? \Entity::getTypeName(1) . ': ' . __('No restriction', 'pellissariplus')
+        : plugin_pellissariplus_kb_target_label($itemtype, $items_id);
+    if ($is_entity && (int) ($extra['is_recursive'] ?? 0) === 1 && empty($extra['no_entity_restriction'])) {
+        $label .= ' (' . __('and child entities', 'pellissariplus') . ')';
+    }
+
+    KbApprovalService::proposeTarget(
+        $kb_id,
+        $me,
+        $itemtype,
+        $items_id,
+        $action,
+        $label,
+        $extra
+    );
+
+    Session::addMessageAfterRedirect(
+        htmlescape(__('Your target change was submitted for approval and will be applied once approved.', 'pellissariplus')),
+        false,
+        INFO
+    );
+}
+
+/** PRE_ITEM_ADD das classes de visibilidade da base. */
+function plugin_pellissariplus_kb_target_pre_add(CommonDBTM $item): void
+{
+    plugin_pellissariplus_kb_target_guard($item, KbApproval::TARGET_ADD);
+}
+
+/** PRE_ITEM_PURGE das classes de visibilidade da base. */
+function plugin_pellissariplus_kb_target_pre_purge(CommonDBTM $item): void
+{
+    plugin_pellissariplus_kb_target_guard($item, KbApproval::TARGET_REMOVE);
+}
+
+/**
+ * DISPLAY_CENTRAL — indicador na visão pessoal da home: lista as bases de conhecimento
+ * com uma alteração aguardando a aprovação do usuário logado.
+ */
+function plugin_pellissariplus_kb_central(): void
+{
+    if (!KbApproval::isEnabled()) {
+        return;
+    }
+
+    $me = (int) Session::getLoginUserID();
+    if ($me <= 0) {
+        return;
+    }
+
+    $pending = KbApproval::getPendingForApprover($me);
+    if ($pending === []) {
+        return;
+    }
+
+    global $CFG_GLPI;
+    $root  = (string) ($CFG_GLPI['root_doc'] ?? '');
+    $count = count($pending);
+
+    // Superheader no padrão nativo: rótulo à esquerda + contador à direita.
+    $title = '<span>' . htmlescape(__('Knowledge bases waiting for your approval', 'pellissariplus')) . '</span>'
+        . '<span class="badge bg-secondary text-secondary-fg float-end">' . (int) $count . '</span>';
+
+    $header_rows = [[
+        htmlescape(__('Knowledge base', 'pellissariplus')),
+        ['content' => htmlescape(__('Pending changes', 'pellissariplus')), 'style' => 'text-align:end'],
+    ]];
+
+    $rows = [];
+    foreach ($pending as $p) {
+        $url = $root . '/front/knowbaseitem.form.php?id=' . (int) $p['knowbaseitems_id']
+            . '&forcetab=' . urlencode('GlpiPlugin\\Pellissariplus\\KbApproval$1');
+        $n = (int) ($p['count'] ?? 0);
+        $rows[] = [
+            'values' => [
+                '<a href="' . htmlescape($url) . '">' . htmlescape((string) $p['kb_name']) . '</a>',
+                ['content' => '<span class="badge bg-orange-lt">' . $n . '</span>', 'style' => 'text-align:end'],
+            ],
+        ];
+    }
+
+    // Usa o MESMO template dos blocos nativos da visão pessoal (ex.: "Seus chamados
+    // para aprovar"), garantindo CSS idêntico. Só embrulhamos num .card (que, na grade
+    // nativa, vem do card do widget) e numa linha da tabela central.
+    $table = \Glpi\Application\View\TemplateRenderer::getInstance()->render('central/lists/table.html.twig', [
+        'title'       => $title,
+        'add_link'    => '',
+        'header_rows' => $header_rows,
+        'rows'        => $rows,
+    ]);
+
+    echo '<tr class="tab_bg_1"><td class="p-0">';
+    echo '<div class="card mb-3">' . $table . '</div>';
+    echo '</td></tr>';
+}
+
+/**
+ * POST_ITEM_FORM.
+ *
+ * @param array{item?: object} $params
+ */
+function plugin_pellissariplus_post_item_form(array $params): void
+{
+    $item = $params['item'] ?? null;
+    if (!($item instanceof \TaskCategory)) {
+        return;
+    }
+
+    TaskCategoryConfig::showFormField((int) $item->getID());
+}
+
+/** ITEM_ADD / ITEM_UPDATE de TaskCategory — persiste a regra de anexo obrigatório lida do campo injetado por `plugin_pellissariplus_post_item_form()`. Só grava quando o campo veio no input (o formulário do plugin o inclui); uma criação por API que não o envie mantém o default (não exigir). */
+function plugin_pellissariplus_taskcategory_save(TaskCategory $item): void
+{
+    if (!isset($item->input['require_attachment_on_complete'])) {
+        return;
+    }
+
+    $id = (int) ($item->fields['id'] ?? 0);
+    if ($id <= 0) {
+        return;
+    }
+
+    TaskCategoryConfig::saveForCategory($id, [
+        'require_attachment_on_complete' => (int) $item->input['require_attachment_on_complete'] === 1 ? 1 : 0,
+    ]);
+}
+
+/**
+ * Adiciona à lista/busca de Categoria de tarefa uma coluna que mostra se a
+ * categoria exige anexo para concluir — assim a regra fica visível na listagem,
+ * não só ao abrir o formulário. Join `child` sobre a nossa tabela de config
+ * (sem linha = "Não").
+ *
+ * @param string $itemtype
+ * @return array<int, array<string, mixed>>
+ */
+function plugin_pellissariplus_getAddSearchOptionsNew($itemtype)
+{
+    if ($itemtype !== \TaskCategory::class) {
+        return [];
+    }
+
+    return [
+        [
+            'id'            => 9700,
+            'table'         => TaskCategoryConfig::TABLE,
+            'field'         => 'require_attachment_on_complete',
+            'name'          => __('Require attachment to conclude', 'pellissariplus'),
+            'datatype'      => 'bool',
+            'massiveaction' => false,
+            'joinparams'    => [
+                'jointype' => 'child',
+            ],
+        ],
+    ];
+}
+
+/**
+ * USE_RULES — reinjeta os valores dos nossos critérios (status/modelo/categoria da tarefa) a CADA iteração do motor de regras.
+ *
+ * @param array{rule_itemtype: string, values: array{input: array, params: array}} $params
+ * @return array<string, int>
+ */
+function plugin_pellissariplus_ruleCollectionPrepareInputDataForProcess(array $params): array
+{
+    $task = $params['values']['params']['task'] ?? null;
+    if (!($task instanceof \CommonITILTask)) {
+        return [];
+    }
+
+    return [
+        'pellissariplus_task_status'   => (int) ($task->fields['state'] ?? 0),
+        'pellissariplus_task_template' => (int) ($task->fields['tasktemplates_id'] ?? 0),
+        'pellissariplus_task_category' => (int) ($task->fields['taskcategories_id'] ?? 0),
+    ];
+}
+
+/**
+ * USE_RULES — critérios disponíveis nos módulos de regras de negócios (RuleTicket, RuleChange, RuleProblem) para condições de tarefa concluída.
+ *
+ * @param array{rule_itemtype: string} $params
+ * @return array<string, array<string, mixed>>
+ */
+function plugin_pellissariplus_getRuleCriteria(array $params): array
+{
+
+    return [
+        'pellissariplus_task_status' => [
+            'name'  => __('Task status', 'pellissariplus'),
+            'type'  => 'dropdown',
+            'table' => TaskState::TABLE,
+        ],
+        'pellissariplus_task_template' => [
+            'name'  => __('Task template', 'pellissariplus'),
+            'type'  => 'dropdown',
+            'table' => 'glpi_tasktemplates',
+        ],
+        'pellissariplus_task_category' => [
+            'name'  => __('Task category', 'pellissariplus'),
+            'type'  => 'dropdown',
+            'table' => 'glpi_taskcategories',
+        ],
+    ];
+}
+
+/**
+ * USE_RULES — não adicionamos ações próprias.
+ *
+ * @param array{rule_itemtype: string} $params
+ * @return array<string, array<string, mixed>>
+ */
+function plugin_pellissariplus_getRuleActions(array $params): array
+{
+    return [];
+}
+
+/**
+ * AUTO_GET_DROPDOWN — registra os dropdowns do plugin em Configuração > Listas Suspensas.
+ *
+ * @return array<class-string, string>
+ */
+function plugin_pellissariplus_getDropdown(): array
+{
+    return [
+        TaskCompletionTemplate::class => TaskCompletionTemplate::getTypeName(2),
+    ];
+}
+
+/**
+ * USE_RULES — não temos ações próprias (usamos a ação nativa "Modelo de tarefa").
+ *
+ * @param array{output: array, action: \RuleAction, params: array} $params
+ * @return array
+ */
+function plugin_pellissariplus_executeActions(array $params): array
+{
+    return $params['output'] ?? [];
 }

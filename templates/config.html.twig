@@ -1,20 +1,27 @@
-{#
- # RefactoryTools — configuração.
- #
- # Cada opção traz a consequência escrita abaixo dela. São chaves que mudam
- # quem enxerga a agenda de quem, e o efeito de "equipe recursiva" não é
- # óbvio pelo rótulo.
- #}
+
+
+{% macro icon_picker(field, choices, selected) %}
+    <div class="pl-icon-grid">
+        {% for icon in choices %}
+            <label class="pl-icon-option" title="{{ icon }}">
+                <input type="radio" name="{{ field }}" value="{{ icon }}" {{ icon == selected ? 'checked' : '' }}>
+                <span class="pl-icon-swatch"><i class="{{ icon }}"></i></span>
+            </label>
+        {% endfor %}
+    </div>
+{% endmacro %}
+{% import _self as pl %}
 
 <div class="card">
     <form method="post" action="">
         <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
 
         <div class="card-header">
-            <h3 class="card-title">
-                {% if section == 'reservations' %}{{ __('Reservation configuration', 'refactorytools') }}
-                {% elseif section == 'tasks' %}{{ __('Task rules', 'refactorytools') }}
-                {% else %}{{ __('Plugin configuration', 'refactorytools') }}
+            <h3 class="card-title d-flex align-items-center gap-2">
+                {% if section == 'reservations' %}
+                    <i class="ti ti-calendar-time text-primary"></i>{{ __('Reservation configuration', 'pellissariplus') }}
+                {% else %}
+                    <i class="ti ti-calendar-week text-primary"></i>{{ __('Plugin configuration', 'pellissariplus') }}
                 {% endif %}
             </h3>
         </div>
@@ -22,100 +29,25 @@
         <ul class="nav nav-tabs px-3 pt-2">
             <li class="nav-item">
                 <a class="nav-link {{ section == '' ? 'active' : '' }}"
-                   href="{{ root_doc }}/plugins/refactorytools/front/config.form.php">
-                    {{ __('Planning', 'refactorytools') }}
+                   href="{{ root_doc }}/plugins/pellissariplus/front/config.form.php">
+                    <i class="ti ti-calendar-week me-1"></i>{{ __('Planning', 'pellissariplus') }}
                 </a>
             </li>
             {% if reservation_types is not empty %}
             <li class="nav-item">
                 <a class="nav-link {{ section == 'reservations' ? 'active' : '' }}"
-                   href="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=reservations">
-                    {{ __('Reservations', 'refactorytools') }}
+                   href="{{ root_doc }}/plugins/pellissariplus/front/config.form.php?section=reservations">
+                    <i class="ti ti-calendar-time me-1"></i>{{ __('Reservations', 'pellissariplus') }}
                 </a>
             </li>
             {% endif %}
-            <li class="nav-item">
-                <a class="nav-link {{ section == 'tasks' ? 'active' : '' }}"
-                   href="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=tasks">
-                    <i class="ti ti-checklist me-1"></i>{{ __('Tasks', 'refactorytools') }}
-                </a>
-            </li>
         </ul>
 
         <div class="card-body">
 
-            {# ------------------------------------------------------------------ #}
-            {# Seção Tarefas                                                       #}
-            {# ------------------------------------------------------------------ #}
-            {% if section == 'tasks' %}
+            {% if section == '' %}
 
-                <div class="mb-3">
-                    <p class="text-secondary">
-                        <i class="ti ti-info-circle me-1"></i>
-                        {{ __('When enabled, the user must attach a file to the task before marking it as done.', 'refactorytools') }}
-                    </p>
-                </div>
-
-                {% if task_categories is empty %}
-                    <div class="alert alert-info">
-                        <i class="ti ti-info-circle me-1"></i>
-                        {{ __('No task categories found. Create them in Setup > Dropdowns > Task categories.', 'refactorytools') }}
-                    </div>
-                {% else %}
-                    <div class="table-responsive">
-                        <table class="table table-hover table-vcenter">
-                            <thead>
-                                <tr>
-                                    <th>{{ __('Category', 'refactorytools') }}</th>
-                                    <th class="text-center" style="width:200px">
-                                        {{ __('Require attachment to conclude', 'refactorytools') }}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for id, name in task_categories %}
-                                    {% set cfg = task_configs[id] ?? {} %}
-                                    {% set required = cfg.require_attachment_on_complete ?? false %}
-                                    <tr>
-                                        <td>
-                                            <span class="d-flex align-items-center gap-2">
-                                                <i class="ti ti-tag text-secondary"></i>
-                                                {{ name | e }}
-                                            </span>
-                                        </td>
-                                        <td class="text-center">
-                                            {# Formulário próprio por linha para submit imediato #}
-                                            <form method="post" action="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=tasks">
-                                                <input type="hidden" name="_rt_task_category_save" value="1">
-                                                <input type="hidden" name="taskcategories_id" value="{{ id }}">
-                                                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
-                                                <div class="form-check form-switch d-flex justify-content-center m-0">
-                                                    <input class="form-check-input rt-category-toggle"
-                                                           type="checkbox"
-                                                           name="require_attachment_on_complete"
-                                                           value="1"
-                                                           {{ required ? 'checked' : '' }}
-                                                           style="cursor:pointer">
-                                                </div>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    <script>
-                    document.querySelectorAll('.rt-category-toggle').forEach(function (cb) {
-                        cb.addEventListener('change', function () { this.closest('form').submit(); });
-                    });
-                    </script>
-                {% endif %}
-
-            {# ------------------------------------------------------------------ #}
-            {# Seções Planning e Reservations                                      #}
-            {# ------------------------------------------------------------------ #}
-            {% elseif section != 'reservations' %}
-            <h4 class="mb-2">{{ __('Team', 'refactorytools') }}</h4>
+            <h4 class="pl-section-title"><i class="ti ti-users-group"></i>{{ __('Team', 'pellissariplus') }}</h4>
 
             <div class="mb-3">
                 <label class="form-check form-switch">
@@ -123,16 +55,16 @@
                     <input type="checkbox" class="form-check-input" name="team_recursive" value="1"
                            {{ settings.team_recursive == '1' ? 'checked' : '' }}>
                     <span class="form-check-label">
-                        {{ __('Include the whole hierarchy below the supervisor', 'refactorytools') }}
+                        {{ __('Include the whole hierarchy below the supervisor', 'pellissariplus') }}
                     </span>
                 </label>
                 <div class="form-hint">
-                    {{ __('When off, "my team" means direct reports only: the users whose Supervisor field points to me. When on, it also includes their own reports, and so on. In a tall org chart this lets a director see almost the whole company schedule.', 'refactorytools') }}
+                    {{ __('When off, "my team" means direct reports only: the users whose Supervisor field points to me. When on, it also includes their own reports, and so on. In a tall org chart this lets a director see almost the whole company schedule.', 'pellissariplus') }}
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label">{{ __('Detail level for the team', 'refactorytools') }}</label>
+                <label class="form-label">{{ __('Detail level for the team', 'pellissariplus') }}</label>
                 <select name="team_level" class="form-select">
                     {% for value, label in level_labels %}
                         <option value="{{ value }}" {{ settings.team_level == value ? 'selected' : '' }}>{{ label }}</option>
@@ -142,10 +74,10 @@
 
             <hr>
 
-            <h4 class="mb-2">{{ __('Groups', 'refactorytools') }}</h4>
+            <h4 class="pl-section-title"><i class="ti ti-users"></i>{{ __('Groups', 'pellissariplus') }}</h4>
 
             <div class="mb-3">
-                <label class="form-label">{{ __('Detail level for group colleagues', 'refactorytools') }}</label>
+                <label class="form-label">{{ __('Detail level for group colleagues', 'pellissariplus') }}</label>
                 <select name="group_level" class="form-select">
                     {% for value, label in level_labels %}
                         <option value="{{ value }}" {{ settings.group_level == value ? 'selected' : '' }}>{{ label }}</option>
@@ -155,17 +87,17 @@
 
             <hr>
 
-            <h4 class="mb-2">{{ __('Shares', 'refactorytools') }}</h4>
+            <h4 class="pl-section-title"><i class="ti ti-share"></i>{{ __('Shares', 'pellissariplus') }}</h4>
 
             <div class="mb-3">
-                <label class="form-label">{{ __('Suggested level when sharing', 'refactorytools') }}</label>
+                <label class="form-label">{{ __('Suggested level when sharing', 'pellissariplus') }}</label>
                 <select name="default_share_level" class="form-select">
                     {% for value, label in level_labels %}
                         <option value="{{ value }}" {{ settings.default_share_level == value ? 'selected' : '' }}>{{ label }}</option>
                     {% endfor %}
                 </select>
                 <div class="form-hint">
-                    {{ __('Only the value preselected in the form. Whoever shares can change it.', 'refactorytools') }}
+                    {{ __('Only the value preselected in the form. Whoever shares can change it.', 'pellissariplus') }}
                 </div>
             </div>
 
@@ -175,28 +107,29 @@
                     <input type="checkbox" class="form-check-input" name="allow_self_request" value="1"
                            {{ settings.allow_self_request == '1' ? 'checked' : '' }}>
                     <span class="form-check-label">
-                        {{ __('Allow users to request access to a schedule', 'refactorytools') }}
+                        {{ __('Allow users to request access to a schedule', 'pellissariplus') }}
                     </span>
                 </label>
                 <div class="form-hint">
-                    {{ __('A request reveals nothing on its own: no event shows up before the owner accepts it.', 'refactorytools') }}
+                    {{ __('A request reveals nothing on its own: no event shows up before the owner accepts it.', 'pellissariplus') }}
                 </div>
             </div>
 
             <hr>
 
-            <h4 class="mb-2">{{ __('Enabled commitment types', 'refactorytools') }}</h4>
+            <h4 class="pl-section-title"><i class="ti ti-eye-check"></i>{{ __('Enabled commitment types', 'pellissariplus') }}</h4>
 
             <div class="mb-3">
                 <div class="form-hint mb-2">
-                    {{ __('A disabled type disappears from the sidebar filter, the legend and "+ New commitment" — it never disappears from an existing commitment, only from being filtered or created new.', 'refactorytools') }}
+                    {{ __('A disabled type disappears from the sidebar filter, the legend and "+ New commitment" — it never disappears from an existing commitment, only from being filtered or created new.', 'pellissariplus') }}
                 </div>
-                <div class="refactorytools-color-grid">
+                <div class="pellissariplus-color-grid">
                     {% for type in types %}
-                        <label class="refactorytools-color-row">
+                        <label class="pellissariplus-color-row">
                             <input type="checkbox" class="form-check-input" name="enabled_types[]"
                                    value="{{ type.itemtype }}" {{ type.enabled ? 'checked' : '' }}>
-                            <span class="refactorytools-color-name">{{ type.label }}</span>
+                            <i class="{{ type.icon }} pl-type-icon" style="color: {{ type.color }}"></i>
+                            <span class="pellissariplus-color-name">{{ type.label }}</span>
                         </label>
                     {% endfor %}
                 </div>
@@ -205,33 +138,32 @@
 
             <hr>
 
-            <h4 class="mb-2">{{ __('Event type colours', 'refactorytools') }}</h4>
+            <h4 class="pl-section-title"><i class="ti ti-palette"></i>{{ __('Event type colours', 'pellissariplus') }}</h4>
 
             <div class="mb-3">
                 <div class="form-hint mb-2">
-                    {{ __('The colour identifies the type of appointment on the calendar, in the list and on the Kanban cards. Leave a type untouched to keep the plugin default.', 'refactorytools') }}
+                    {{ __('The colour identifies the type of appointment on the calendar, in the list and on the Kanban cards. Leave a type untouched to keep the plugin default.', 'pellissariplus') }}
                 </div>
-                <div class="refactorytools-color-grid">
+                <div class="pellissariplus-color-grid">
                     {% for type in types %}
-                        <label class="refactorytools-color-row">
+                        <label class="pellissariplus-color-row">
                             <input type="color" name="type_color[{{ type.itemtype }}]"
                                    value="{{ type.color }}"
-                                   data-refactorytools-default="{{ type.default }}">
-                            <span class="refactorytools-color-name">{{ type.label }}</span>
-                            <button type="button" class="btn btn-sm btn-ghost-secondary refactorytools-color-reset"
-                                    title="{{ __('Back to default', 'refactorytools') }}">
+                                   data-pellissariplus-default="{{ type.default }}">
+                            <i class="{{ type.icon }} pl-type-icon"></i>
+                            <span class="pellissariplus-color-name">{{ type.label }}</span>
+                            <button type="button" class="btn btn-sm btn-ghost-secondary pellissariplus-color-reset"
+                                    title="{{ __('Back to default', 'pellissariplus') }}">
                                 <i class="ti ti-rotate"></i>
                             </button>
                         </label>
                     {% endfor %}
                 </div>
             </div>
-            {% endif %}
 
-            {% if section != 'reservations' and section != 'tasks' %}
             <hr>
 
-            <h4 class="mb-2">{{ __('Screen', 'refactorytools') }}</h4>
+            <h4 class="pl-section-title"><i class="ti ti-device-desktop"></i>{{ __('Screen', 'pellissariplus') }}</h4>
 
             <div class="mb-3">
                 <label class="form-check form-switch">
@@ -239,23 +171,23 @@
                     <input type="checkbox" class="form-check-input" name="override_native_planning" value="1"
                            {{ settings.override_native_planning == '1' ? 'checked' : '' }}>
                     <span class="form-check-label">
-                        {{ __('Replace the native Planning', 'refactorytools') }}
+                        {{ __('Replace the native Planning', 'pellissariplus') }}
                     </span>
                 </label>
                 <div class="form-hint">
-                    {{ __('When on, the "Planning" entry under Assistance opens this screen, and anyone reaching the old URL is redirected. The menu label stays "Planning": "RefactoryTools" is the plugin name, not the entry name. When off, the native planning is restored and RefactoryTools appears as a separate entry, which is useful to compare both screens.', 'refactorytools') }}
+                    {{ __('When on, the "Planning" entry under Assistance opens this screen, and anyone reaching the old URL is redirected. The menu label stays "Planning": "Pellissari Plus" is the plugin name, not the entry name. When off, the native planning is restored and Pellissari Plus appears as a separate entry, which is useful to compare both screens.', 'pellissariplus') }}
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label">{{ __('Default mode', 'refactorytools') }}</label>
+                <label class="form-label">{{ __('Default mode', 'pellissariplus') }}</label>
                 <select name="default_mode" class="form-select">
                     {% for value, label in mode_labels %}
                         <option value="{{ value }}" {{ settings.default_mode == value ? 'selected' : '' }}>{{ label }}</option>
                     {% endfor %}
                 </select>
                 <div class="form-hint">
-                    {{ __('How the screen opens. Users can switch between Calendar, List and Kanban at any time.', 'refactorytools') }}
+                    {{ __('How the screen opens. Users can switch between Calendar, List and Kanban at any time.', 'pellissariplus') }}
                 </div>
             </div>
 
@@ -265,7 +197,7 @@
                     <input type="checkbox" class="form-check-input" name="auto_load_team" value="1"
                            {{ settings.auto_load_team == '1' ? 'checked' : '' }}>
                     <span class="form-check-label">
-                        {{ __('Open the schedule with the team already selected', 'refactorytools') }}
+                        {{ __('Open the schedule with the team already selected', 'pellissariplus') }}
                     </span>
                 </label>
             </div>
@@ -276,17 +208,19 @@
                     <input type="checkbox" class="form-check-input" name="technician_panel_enabled" value="1"
                            {{ settings.technician_panel_enabled == '1' ? 'checked' : '' }}>
                     <span class="form-check-label">
-                        {{ __('Show the "My tickets as a technician" panel', 'refactorytools') }}
+                        {{ __('Show the "My tickets as a technician" panel', 'pellissariplus') }}
                     </span>
                 </label>
                 <div class="form-hint">
-                    {{ __('Turns off both the hours shown and the "See all my tickets" link, in the schedule sidebar.', 'refactorytools') }}
+                    {{ __('Turns off both the hours shown and the "See all my tickets" link, in the schedule sidebar.', 'pellissariplus') }}
                 </div>
             </div>
             {% endif %}
 
+            
+            
             {% if section == 'reservations' and reservation_types is not empty %}
-                <h4 class="mb-2">{{ __('Reservations', 'refactorytools') }}</h4>
+                <h4 class="pl-section-title"><i class="ti ti-settings"></i>{{ __('Reservations', 'pellissariplus') }}</h4>
 
                 <div class="mb-3">
                     <label class="form-check form-switch">
@@ -294,11 +228,11 @@
                         <input type="checkbox" class="form-check-input" name="override_native_reservation" value="1"
                                {{ settings.override_native_reservation == '1' ? 'checked' : '' }}>
                         <span class="form-check-label">
-                            {{ __('Replace the native Reservations', 'refactorytools') }}
+                            {{ __('Replace the native Reservations', 'pellissariplus') }}
                         </span>
                     </label>
                     <div class="form-hint">
-                        {{ __('When on, the "Reservations" entry under Tools opens this screen, and anyone reaching the old URL is redirected. Reserving a specific item still goes to the native form, which checks for conflicts.', 'refactorytools') }}
+                        {{ __('When on, the "Reservations" entry under Tools opens this screen, and anyone reaching the old URL is redirected. Reserving a specific item still goes to the native form, which checks for conflicts.', 'pellissariplus') }}
                     </div>
                 </div>
 
@@ -308,11 +242,11 @@
                         <input type="checkbox" class="form-check-input" name="reservation_allow_edit_all" value="1"
                                {{ settings.reservation_allow_edit_all == '1' ? 'checked' : '' }}>
                         <span class="form-check-label">
-                            {{ __('Anyone can edit or cancel any reservation', 'refactorytools') }}
+                            {{ __('Anyone can edit or cancel any reservation', 'pellissariplus') }}
                         </span>
                     </label>
                     <div class="form-hint">
-                        {{ __('Off (default): only the person who made the reservation can edit or cancel it. On: anyone with access to the Reservations screen can edit or cancel anyone\'s reservation.', 'refactorytools') }}
+                        {{ __('Off (default): only the person who made the reservation can edit or cancel it. On: anyone with access to the Reservations screen can edit or cancel anyone\'s reservation.', 'pellissariplus') }}
                     </div>
                 </div>
 
@@ -322,25 +256,17 @@
                         <input type="checkbox" class="form-check-input" name="reservation_history_visible_to_all" value="1"
                                {{ settings.reservation_history_visible_to_all == '1' ? 'checked' : '' }}>
                         <span class="form-check-label">
-                            {{ __('Anyone can see the reservation history', 'refactorytools') }}
+                            {{ __('Anyone can see the reservation history', 'pellissariplus') }}
                         </span>
                     </label>
                     <div class="form-hint">
-                        {{ __('Anyone with "See all schedules" can already see it. This turns it on for everyone else with access to the Reservations screen too.', 'refactorytools') }}
+                        {{ __('Anyone with "See all schedules" can already see it. This turns it on for everyone else with access to the Reservations screen too.', 'pellissariplus') }}
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">{{ __('Who can see the reservation report', 'refactorytools') }}</label>
-                    <div class="refactorytools-picker">
-                        {# `User::dropdown()` com `multiple: true` lê a
-                           pré-seleção de `value` (singular!), não de
-                           `values` — ele SOBRESCREVE `values` internamente
-                           com `value ?? []` antes de montar o dropdown.
-                           Passar em `values` aqui (como o nome sugeriria)
-                           faz esse array virar a string vazia default de
-                           `value`, e o `array_combine()` do core quebra a
-                           tela inteira. #}
+                    <label class="form-label">{{ __('Who can see the reservation report', 'pellissariplus') }}</label>
+                    <div class="pellissariplus-picker">
                         {{ 'User'|itemtype_dropdown({
                             name: 'reservation_report_user_ids',
                             value: reservation_report_user_ids,
@@ -352,13 +278,13 @@
                     </div>
                     <input type="hidden" name="reservation_report_user_ids_defined" value="1">
                     <div class="form-hint">
-                        {{ __('Anyone with "See all schedules" can already see it. This list is for giving access to people who don\'t have that administrative right.', 'refactorytools') }}
+                        {{ __('Anyone with "See all schedules" can already see it. This list is for giving access to people who don\'t have that administrative right.', 'pellissariplus') }}
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">{{ __('Who can see the reservation report (groups)', 'refactorytools') }}</label>
-                    <div class="refactorytools-picker">
+                    <label class="form-label">{{ __('Who can see the reservation report (groups)', 'pellissariplus') }}</label>
+                    <div class="pellissariplus-picker">
                         {{ 'Group'|itemtype_dropdown({
                             name: 'reservation_report_group_ids',
                             value: reservation_report_group_ids,
@@ -370,47 +296,27 @@
                     </div>
                     <input type="hidden" name="reservation_report_group_ids_defined" value="1">
                     <div class="form-hint">
-                        {{ __('Members of these groups can also access the reservation report.', 'refactorytools') }}
+                        {{ __('Members of these groups can also access the reservation report.', 'pellissariplus') }}
                     </div>
                 </div>
 
-                <h4 class="mb-2 mt-3">{{ __('Reservable asset type colours', 'refactorytools') }}</h4>
+                <hr>
+
+                <h4 class="pl-section-title"><i class="ti ti-palette"></i>{{ __('Reservable asset type colours', 'pellissariplus') }}</h4>
 
                 <div class="mb-3">
                     <div class="form-hint mb-2">
-                        {{ __('The colour identifies every reservation of that asset type on the calendar and in the list, regardless of which specific item was reserved. Leave a type untouched to keep each item its own colour.', 'refactorytools') }}
+                        {{ __('One colour per asset nature (Computer, Rack, PDU…): every reservation of that nature shows in this colour on the calendar and in the list, regardless of which specific item was reserved. Leave a type untouched to keep each item its own calculated colour.', 'pellissariplus') }}
                     </div>
-                    <div class="refactorytools-color-grid">
+                    <div class="pellissariplus-color-grid">
                         {% for type in reservation_types %}
-                            <label class="refactorytools-color-row">
+                            <label class="pellissariplus-color-row">
                                 <input type="color" name="reservation_type_color[{{ type.itemtype }}]"
                                        value="{{ type.color }}"
-                                       data-refactorytools-default="{{ type.default }}">
-                                <span class="refactorytools-color-name">{{ type.label }}</span>
-                                <button type="button" class="btn btn-sm btn-ghost-secondary refactorytools-color-reset"
-                                        title="{{ __('Back to default', 'refactorytools') }}">
-                                    <i class="ti ti-rotate"></i>
-                                </button>
-                            </label>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <h4 class="mb-2 mt-3">{{ __('Individual reservable asset colours', 'refactorytools') }}</h4>
-
-                <div class="mb-3">
-                    <div class="form-hint mb-2">
-                        {{ __('Overrides the type colour above for one specific asset — useful to tell apart two assets of the same type on the calendar (e.g. two different cars).', 'refactorytools') }}
-                    </div>
-                    <div class="refactorytools-color-grid">
-                        {% for item in reservation_items %}
-                            <label class="refactorytools-color-row">
-                                <input type="color" name="reservation_item_color[{{ item.id }}]"
-                                       value="{{ item.color }}"
-                                       data-refactorytools-default="{{ item.default }}">
-                                <span class="refactorytools-color-name">{{ item.type_name|e }} — {{ item.name|e }}</span>
-                                <button type="button" class="btn btn-sm btn-ghost-secondary refactorytools-color-reset"
-                                        title="{{ __('Back to default', 'refactorytools') }}">
+                                       data-pellissariplus-default="{{ type.default }}">
+                                <span class="pellissariplus-color-name">{{ type.label }}</span>
+                                <button type="button" class="btn btn-sm btn-ghost-secondary pellissariplus-color-reset"
+                                        title="{{ __('Back to default', 'pellissariplus') }}">
                                     <i class="ti ti-rotate"></i>
                                 </button>
                             </label>
@@ -421,25 +327,158 @@
 
         </div>
 
-        {% if section != 'tasks' %}
         <div class="card-footer text-end">
             <button type="submit" name="update" value="1" class="btn btn-primary">
-                {{ __('Save', 'refactorytools') }}
+                <i class="ti ti-device-floppy me-1"></i>{{ __('Save', 'pellissariplus') }}
             </button>
         </div>
-        {% endif %}
     </form>
 </div>
 
+{% if section == '' %}
+<div class="card mt-3">
+    <div class="card-header">
+        <h3 class="card-title d-flex align-items-center gap-2">
+            <i class="ti ti-category-plus text-primary"></i>{{ __('Custom commitment types', 'pellissariplus') }}
+        </h3>
+    </div>
+    <div class="card-body">
+        <div class="form-hint mb-3">
+            {{ __('Create your own commitment types with a name, an icon and a colour. Each one shows up in "+ New commitment", in the sidebar filter and in the legend. Inactive types stop appearing but existing commitments keep their data.', 'pellissariplus') }}
+        </div>
+
+        {% if custom_types is not empty %}
+        <div class="table-responsive mb-3">
+            <table class="table table-vcenter pl-ct-table">
+                <thead>
+                    <tr>
+                        <th style="width:48px"></th>
+                        <th>{{ __('Name', 'pellissariplus') }}</th>
+                        <th class="text-center" style="width:110px">{{ __('Active', 'pellissariplus') }}</th>
+                        <th class="text-end" style="width:170px"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for type in custom_types %}
+                    <tr>
+                        <td>
+                            <span class="pl-ct-badge" style="background: {{ type.color }}1a; color: {{ type.color }}">
+                                <i class="{{ type.icon }}"></i>
+                            </span>
+                        </td>
+                        <td>
+                            <span class="fw-medium">{{ type.label|e }}</span>
+                        </td>
+                        <td class="text-center">
+                            {% if type.is_active %}
+                                <span class="badge bg-green-lt"><i class="ti ti-check me-1"></i>{{ __('Active', 'pellissariplus') }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary-lt">{{ __('Inactive', 'pellissariplus') }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-ghost-secondary" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#pl-ct-edit-{{ type.id }}">
+                                <i class="ti ti-pencil me-1"></i>{{ __('Edit', 'pellissariplus') }}
+                            </button>
+                            <form method="post" action="" class="d-inline"
+                                  onsubmit="return confirm('{{ __('Remove this commitment type?', 'pellissariplus')|e('js') }}');">
+                                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+                                <input type="hidden" name="_pl_customtype_delete" value="1">
+                                <input type="hidden" name="pl_ct_id" value="{{ type.id }}">
+                                <button type="submit" class="btn btn-sm btn-ghost-danger" title="{{ __('Delete', 'pellissariplus') }}">
+                                    <i class="ti ti-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr class="collapse pl-ct-edit-row" id="pl-ct-edit-{{ type.id }}">
+                        <td colspan="4" class="bg-surface-secondary">
+                            <form method="post" action="" class="pl-ct-form">
+                                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+                                <input type="hidden" name="_pl_customtype_update" value="1">
+                                <input type="hidden" name="pl_ct_id" value="{{ type.id }}">
+                                <div class="row g-3">
+                                    <div class="col-md-5">
+                                        <label class="form-label">{{ __('Name', 'pellissariplus') }}</label>
+                                        <input type="text" name="pl_ct_name" class="form-control" maxlength="150"
+                                               value="{{ type.label|e }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">{{ __('Colour', 'pellissariplus') }}</label>
+                                        <input type="color" name="pl_ct_color" class="form-control form-control-color"
+                                               value="{{ type.color }}">
+                                    </div>
+                                    <div class="col-md-4 d-flex align-items-end">
+                                        <label class="form-check form-switch mb-2">
+                                            <input type="checkbox" class="form-check-input" name="pl_ct_active" value="1"
+                                                   {{ type.is_active ? 'checked' : '' }}>
+                                            <span class="form-check-label">{{ __('Active', 'pellissariplus') }}</span>
+                                        </label>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">{{ __('Icon', 'pellissariplus') }}</label>
+                                        {{ pl.icon_picker('pl_ct_icon', icon_choices, type.icon) }}
+                                    </div>
+                                </div>
+                                <div class="text-end mt-3">
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="ti ti-device-floppy me-1"></i>{{ __('Save', 'pellissariplus') }}
+                                    </button>
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <div class="pl-ct-newbox">
+            <button class="btn btn-outline-primary" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#pl-ct-new">
+                <i class="ti ti-plus me-1"></i>{{ __('New type', 'pellissariplus') }}
+            </button>
+            <div class="collapse mt-3" id="pl-ct-new">
+                <form method="post" action="" class="pl-ct-form">
+                    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+                    <input type="hidden" name="_pl_customtype_create" value="1">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">{{ __('Name', 'pellissariplus') }}</label>
+                            <input type="text" name="pl_ct_name" class="form-control" maxlength="150"
+                                   placeholder="{{ __('e.g. Training, Standby, Field service', 'pellissariplus') }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">{{ __('Colour', 'pellissariplus') }}</label>
+                            <input type="color" name="pl_ct_color" class="form-control form-control-color"
+                                   value="{{ default_type_color }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">{{ __('Icon', 'pellissariplus') }}</label>
+                            {{ pl.icon_picker('pl_ct_icon', icon_choices, default_type_icon) }}
+                        </div>
+                    </div>
+                    <div class="text-end mt-3">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="ti ti-plus me-1"></i>{{ __('Create type', 'pellissariplus') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <script>
     // "Voltar ao padrão": devolve o input ao valor de fábrica do tipo, que o
-    // servidor escreveu em data-refactorytools-default. Salvar com a cor igual à
-    // padrão é o mesmo que não customizar — Settings::saveTypeColors() guarda
-    // só o que difere.
+    // servidor escreveu em data-pellissariplus-default.
     $(function () {
-        $(document).on('click', '.refactorytools-color-reset', function () {
-            var $input = $(this).closest('.refactorytools-color-row').find('input[type=color]');
-            $input.val($input.data('refactorytools-default'));
+        $(document).on('click', '.pellissariplus-color-reset', function () {
+            var $input = $(this).closest('.pellissariplus-color-row').find('input[type=color]');
+            $input.val($input.data('pellissariplus-default'));
         });
     });
 </script>

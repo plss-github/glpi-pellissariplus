@@ -1,19 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Vínculo entre um compromisso do tipo Visita (`PlanningExternalEvent` com a
- * categoria "Visita") e uma Reserva já feita pelo mesmo usuário.
- *
- * Uma linha por visita (`items_id` é o id do `PlanningExternalEvent`) — uma
- * visita liga no máximo a uma reserva, não faz sentido ligar a mais de uma.
- * A reserva em si continua sendo criada/gerida pela tela de Reservas de
- * sempre; esta tabela só guarda QUAL reserva um compromisso de Visita
- * referencia, para o popover mostrar o item reservado junto do compromisso.
- */
+/** Vínculo entre um compromisso do tipo Visita (`PlanningExternalEvent` com a categoria "Visita") e uma Reserva já feita pelo mesmo usuário. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use DBConnection;
 use Html;
@@ -26,7 +15,7 @@ final class VisitLink
 {
     public static function getTable(): string
     {
-        return 'glpi_plugin_refactorytools_visit_links';
+        return 'glpi_plugin_pellissariplus_visit_links';
     }
 
     public static function install(Migration $migration): void
@@ -64,11 +53,7 @@ final class VisitLink
         }
     }
 
-    /**
-     * Liga (ou troca o vínculo de) uma visita a uma reserva. Só grava se a
-     * reserva pertencer ao dono esperado. Em reservas behalf, `$owner_users_id`
-     * deve ser o usuário alvo (não o admin logado).
-     */
+    /** Liga (ou troca o vínculo de) uma visita a uma reserva. Só grava se a reserva pertencer ao dono esperado. Em reservas behalf, `$owner_users_id` deve ser o usuário alvo (não o admin logado). */
     public static function link(int $items_id, int $reservations_id, int $owner_users_id = 0): bool
     {
         if ($items_id <= 0 || $reservations_id <= 0) {
@@ -98,8 +83,7 @@ final class VisitLink
     }
 
     /**
-     * Reservas ligadas, para os `items_id` (de Visita) já presentes numa
-     * resposta — uma consulta só, nunca uma por evento.
+     * Reservas ligadas, para os `items_id` (de Visita) já presentes numa resposta.
      *
      * @param array<int, int> $items_ids
      * @return array<int, array{reservations_id: int, label: string}> items_id => reserva
@@ -160,8 +144,7 @@ final class VisitLink
     }
 
     /**
-     * Reservas do usuário logado, para o seletor "Vincular reserva" do modal
-     * de Visita — só as que ainda não terminaram, mais recentes primeiro.
+     * Reservas do usuário logado, para o seletor "Vincular reserva" do modal de Visita.
      *
      * @return array<int, array{id: int, label: string}>
      */

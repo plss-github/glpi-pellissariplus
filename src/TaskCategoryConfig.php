@@ -1,28 +1,15 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Configuração de regras de conclusão por categoria de tarefa.
- *
- * Exemplo de uso: exigir anexo antes de concluir tarefas da categoria "Relatório
- * de visita". Administrado na aba "Tarefas" da configuração do plugin.
- */
+/** Configuração de regras de conclusão por categoria de tarefa. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CommonGLPI;
-use Config;
-use Session;
 use Glpi\Application\View\TemplateRenderer;
 
 class TaskCategoryConfig extends CommonGLPI
 {
-    public const TABLE = 'glpi_plugin_refactorytools_taskcategoryconfigs';
-
-    // -----------------------------------------------------------------
-    // Data access
-    // -----------------------------------------------------------------
+    public const TABLE = 'glpi_plugin_pellissariplus_taskcategoryconfigs';
 
     /**
      * Configuração de uma categoria (ou defaults se não houver registro).
@@ -67,22 +54,14 @@ class TaskCategoryConfig extends CommonGLPI
             return;
         }
 
-        $data = [
-            'taskcategories_id'            => $taskcategories_id,
-            'require_attachment_on_complete' => (int) ($config['require_attachment_on_complete'] ?? 0),
-        ];
+        $val = (int) ($config['require_attachment_on_complete'] ?? 0);
 
-        $exists = (int) $DB->request([
-            'COUNT' => 'cpt',
-            'FROM'  => self::TABLE,
-            'WHERE' => ['taskcategories_id' => $taskcategories_id],
-        ])->current()['cpt'];
-
-        if ($exists > 0) {
-            $DB->update(self::TABLE, $data, ['taskcategories_id' => $taskcategories_id]);
-        } else {
-            $DB->insert(self::TABLE, $data);
-        }
+        $DB->doQuery(
+            'INSERT INTO `' . self::TABLE . '`
+                (`taskcategories_id`, `require_attachment_on_complete`)
+             VALUES (' . (int) $taskcategories_id . ', ' . $val . ')
+             ON DUPLICATE KEY UPDATE `require_attachment_on_complete` = VALUES(`require_attachment_on_complete`)'
+        );
     }
 
     /**
@@ -107,13 +86,9 @@ class TaskCategoryConfig extends CommonGLPI
         return $result;
     }
 
-    // -----------------------------------------------------------------
-    // Admin UI: tab na configuração do plugin
-    // -----------------------------------------------------------------
-
     public static function getTypeName($nb = 0)
     {
-        return __('Task rules', 'refactorytools');
+        return __('Task rules', 'pellissariplus');
     }
 
     public static function getIcon(): string
@@ -121,72 +96,15 @@ class TaskCategoryConfig extends CommonGLPI
         return 'ti ti-checklist';
     }
 
-    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    /** Renderiza o campo "exigir anexo" injetado no formulário nativo da categoria de tarefa (hook post_item_form). */
+    public static function showFormField(int $taskcategories_id): void
     {
-        if ($item instanceof Config || $item instanceof \TaskCategory) {
-            return self::createTabEntry(self::getTypeName(), 0, get_class($item), self::getIcon());
-        }
-        return '';
-    }
-
-    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
-    {
-        if ($item instanceof \TaskCategory) {
-            $cat_id     = (int) $item->getID();
-            $categories = [$cat_id => $item->getName()];
-            $configs    = self::getAllConfigs();
-
-            TemplateRenderer::getInstance()->display('@refactorytools/task_category_config.html.twig', [
-                'categories' => $categories,
-                'configs'    => $configs,
-                'csrf'       => Session::getNewCSRFToken(),
-            ]);
-            return true;
-        }
-
-        if (!($item instanceof Config)) {
-            return false;
-        }
-
-        if (isset($_POST['_rt_task_category_save'])) {
-            $category_id = (int) ($_POST['taskcategories_id'] ?? 0);
-            if ($category_id > 0) {
-                self::saveForCategory($category_id, [
-                    'require_attachment_on_complete' => isset($_POST['require_attachment_on_complete']) ? 1 : 0,
-                ]);
-                Session::addMessageAfterRedirect(
-                    htmlescape(__('Configuration saved.', 'refactorytools')),
-                    false,
-                    INFO
-                );
-            }
-        }
-
-        // Carrega categorias para o dropdown
-        $categories = [];
-        global $DB;
-        foreach ($DB->request([
-            'FROM'  => 'glpi_taskcategories',
-            'WHERE' => getEntitiesRestrictCriteria('glpi_taskcategories', '', '', true),
-            'ORDER' => 'name',
-        ]) as $row) {
-            $categories[(int) $row['id']] = $row['name'];
-        }
-
-        $configs = self::getAllConfigs();
-
-        TemplateRenderer::getInstance()->display('@refactorytools/task_category_config.html.twig', [
-            'categories' => $categories,
-            'configs'    => $configs,
-            'csrf'       => Session::getNewCSRFToken(),
+        TemplateRenderer::getInstance()->display('@pellissariplus/task_category_field.html.twig', [
+            'required' => $taskcategories_id > 0
+                ? self::getForCategory($taskcategories_id)['require_attachment_on_complete']
+                : false,
         ]);
-
-        return true;
     }
-
-    // -----------------------------------------------------------------
-    // Install / uninstall
-    // -----------------------------------------------------------------
 
     public static function install(\Migration $migration): void
     {

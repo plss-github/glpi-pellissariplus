@@ -1,6 +1,6 @@
 <?php
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CronTask;
 
@@ -32,7 +32,7 @@ final class ReservationHistoryCron
     {
         return [
             'description' => sprintf(
-                __('Clear reservation history older than %d days', 'refactorytools'),
+                __('Clear reservation history older than %d days', 'pellissariplus'),
                 self::RETENTION_DAYS
             ),
         ];

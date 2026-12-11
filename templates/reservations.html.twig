@@ -1,171 +1,129 @@
-{#
- # RefactoryTools — tela de Reservas remodelada.
- #
- # Mesma estrutura da agenda (mesmas classes, mesmo JavaScript), com um eixo
- # diferente: cada faixa é um ITEM RESERVÁVEL, não uma pessoa. Reaproveitar as
- # classes `refactorytools-*` não é economia de digitação — é o que garante que as
- # duas telas continuem parecidas quando uma delas mudar.
- #
- # Sem Kanban aqui: uma reserva responde a duas perguntas, qual item e quando,
- # e Calendário e Lista já cobrem as duas.
- #}
 
-<ul class="nav nav-tabs mb-0 refactorytools-page-tabs">
+
+<ul class="nav nav-tabs mb-0 pellissariplus-page-tabs">
     <li class="nav-item">
-        <a class="nav-link active" href="{{ root_doc }}/plugins/refactorytools/front/reservations.php">
-            <i class="ti ti-calendar"></i> {{ __('Reservations', 'refactorytools') }}
+        <a class="nav-link active" href="{{ root_doc }}/plugins/pellissariplus/front/reservations.php">
+            <i class="ti ti-calendar"></i> {{ __('Reservations', 'pellissariplus') }}
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link" href="{{ root_doc }}/plugins/refactorytools/front/reservation_history.php">
-            <i class="ti ti-history"></i> {{ __('History', 'refactorytools') }}
+        <a class="nav-link" href="{{ root_doc }}/plugins/pellissariplus/front/reservation_history.php">
+            <i class="ti ti-history"></i> {{ __('History', 'pellissariplus') }}
         </a>
     </li>
-    {% if can_view_report %}
-    <li class="nav-item">
-        <a class="nav-link" href="{{ root_doc }}/plugins/refactorytools/front/reservation_report.php">
-            <i class="ti ti-chart-bar"></i> {{ __('Reports', 'refactorytools') }}
-        </a>
-    </li>
-    {% endif %}
+
 </ul>
 
-{# `refactorytools-page-reservations` é o gancho de CSS que diferencia as duas telas
-   onde o significado muda: uma reserva "encerrada" é só uma que já passou,
-   não uma que foi cancelada. #}
-<div class="refactorytools-page refactorytools-page-reservations" id="refactorytools-app"
+<div class="pellissariplus-page pellissariplus-page-reservations" id="pellissariplus-app"
      data-root="{{ root_doc }}"
      data-me="{{ me }}"
      data-today="{{ today }}">
 
-    <div class="refactorytools-topbar">
-        <div class="refactorytools-nav">
+    <div class="pellissariplus-topbar">
+        <div class="pellissariplus-nav">
             <div class="btn-group">
-                <button type="button" class="btn btn-sm refactorytools-prev" title="{{ __('Previous', 'refactorytools') }}">
+                <button type="button" class="btn btn-sm pellissariplus-prev" title="{{ __('Previous', 'pellissariplus') }}">
                     <i class="ti ti-chevron-left"></i>
                 </button>
-                <button type="button" class="btn btn-sm refactorytools-today">{{ __('Today', 'refactorytools') }}</button>
-                <button type="button" class="btn btn-sm refactorytools-next" title="{{ __('Next', 'refactorytools') }}">
+                <button type="button" class="btn btn-sm pellissariplus-today">{{ __('Today', 'pellissariplus') }}</button>
+                <button type="button" class="btn btn-sm pellissariplus-next" title="{{ __('Next', 'pellissariplus') }}">
                     <i class="ti ti-chevron-right"></i>
                 </button>
             </div>
-            <span class="refactorytools-period" data-period>&nbsp;</span>
+            <span class="pellissariplus-period" data-period>&nbsp;</span>
         </div>
 
         <div class="d-flex align-items-center gap-2">
             {% if can_reserve and items_count > 0 %}
                 <button type="button" class="btn btn-sm btn-primary"
-                        data-bs-toggle="modal" data-bs-target="#refactorytools-new-reservation">
-                    <i class="ti ti-plus"></i> {{ __('New reservation', 'refactorytools') }}
+                        data-bs-toggle="modal" data-bs-target="#pellissariplus-new-reservation">
+                    <i class="ti ti-plus"></i> {{ __('New reservation', 'pellissariplus') }}
                 </button>
             {% endif %}
-            <div class="refactorytools-modes btn-group" role="group" aria-label="{{ __('View mode', 'refactorytools') }}">
+            <div class="pellissariplus-modes btn-group" role="group" aria-label="{{ __('View mode', 'pellissariplus') }}">
                 <button type="button" class="btn btn-sm" data-mode="calendar">
-                    <i class="ti ti-calendar-month"></i> {{ __('Calendar', 'refactorytools') }}
+                    <i class="ti ti-calendar-month"></i> {{ __('Calendar', 'pellissariplus') }}
                 </button>
                 <button type="button" class="btn btn-sm" data-mode="list">
-                    <i class="ti ti-list-details"></i> {{ __('List', 'refactorytools') }}
+                    <i class="ti ti-list-details"></i> {{ __('List', 'pellissariplus') }}
                 </button>
             </div>
         </div>
     </div>
 
-    <div class="refactorytools-subbar">
-        <div class="refactorytools-subopts">
-            <div class="btn-group refactorytools-ranges" role="group">
-                <button type="button" class="btn btn-sm" data-range="day">{{ __('Day', 'refactorytools') }}</button>
-                <button type="button" class="btn btn-sm" data-range="week">{{ __('Week', 'refactorytools') }}</button>
-                <button type="button" class="btn btn-sm" data-range="month">{{ __('Month', 'refactorytools') }}</button>
+    <div class="pellissariplus-subbar">
+        <div class="pellissariplus-subopts">
+            <div class="btn-group pellissariplus-ranges" role="group">
+                <button type="button" class="btn btn-sm" data-range="day">{{ __('Day', 'pellissariplus') }}</button>
+                <button type="button" class="btn btn-sm" data-range="week">{{ __('Week', 'pellissariplus') }}</button>
+                <button type="button" class="btn btn-sm" data-range="month">{{ __('Month', 'pellissariplus') }}</button>
             </div>
 
-            <button type="button" class="btn btn-sm refactorytools-team-toggle"
-                    title="{{ __('One lane per item, same period', 'refactorytools') }}">
-                <i class="ti ti-layout-rows"></i> {{ __('By item', 'refactorytools') }}
+            <button type="button" class="btn btn-sm pellissariplus-team-toggle"
+                    title="{{ __('One lane per item, same period', 'pellissariplus') }}">
+                <i class="ti ti-layout-rows"></i> {{ __('By item', 'pellissariplus') }}
             </button>
         </div>
 
-        {# A contagem de reservas saiu daqui: não faz mais sentido expor o
-           número pra qualquer um com acesso à tela — quem precisa de
-           números agora usa o Relatório de Reservas, atrás de permissão
-           própria (ver `Settings::canViewReservationReport()`). #}
     </div>
 
-    <div class="refactorytools-body">
+    <div class="pellissariplus-body">
 
-        <aside class="refactorytools-sidebar card">
-            <div class="refactorytools-sidebar-scroll">
+        <aside class="pellissariplus-sidebar card">
+            <div class="pellissariplus-sidebar-scroll">
 
                 {% if items_count == 0 %}
-                    <div class="refactorytools-hint">
+                    <div class="pellissariplus-hint">
                         <i class="ti ti-info-circle"></i>
-                        {{ __('No reservable item is available in this entity. An item becomes reservable from its own form, under the Reservations tab.', 'refactorytools') }}
+                        {{ __('No reservable item is available in this entity. An item becomes reservable from its own form, under the Reservations tab.', 'pellissariplus') }}
                     </div>
                 {% else %}
-                    {# Uma seção só, "Filtros": os tipos de ativo e as duas
-                       caixas booleanas mexem na mesma coisa — o que aparece
-                       no calendário/lista agora. As duas caixas vêm PRIMEIRO
-                       (são a última opção de filtro antes da lista de tipos,
-                       por pedido explícito) e os tipos de ativo, que são uma
-                       lista mais longa e variável conforme a instalação,
-                       ficam por último.
-                       A barra lateral marca TIPOS de ativo, não aparelhos.
-                       Marcar "Computador" traz todos os computadores
-                       reserváveis; cada aparelho vira uma faixa na visão Por
-                       item. Uma lista aparelho a aparelho não escala, e o que
-                       se quer quase sempre é "ver os computadores". #}
-                    <div class="refactorytools-section">
-                        <div class="refactorytools-section-title">{{ __('Filters', 'refactorytools') }}</div>
+                    
+                    <div class="pellissariplus-section">
+                        <div class="pellissariplus-section-title">{{ __('Filters', 'pellissariplus') }}</div>
 
-                        <label class="refactorytools-type-label">
-                            {# `data-refactorytools-flag` faz o JavaScript mandar esta
-                               caixa como parâmetro na busca de eventos, sem
-                               precisar de código específico desta tela.
-                               Desmarcada por padrão: a tela abre mostrando
-                               TODO MUNDO — quem quer só as próprias reservas
-                               marca por conta própria. #}
-                            <input type="checkbox" class="form-check-input refactorytools-type-toggle"
-                                   id="refactorytools-only-mine" data-refactorytools-flag="only_mine">
-                            <span>{{ __('Only my reservations', 'refactorytools') }}</span>
+                        <label class="pellissariplus-type-label">
+                            
+                            <input type="checkbox" class="form-check-input pellissariplus-type-toggle"
+                                   id="pellissariplus-only-mine" data-pellissariplus-flag="only_mine">
+                            <span>{{ __('Only my reservations', 'pellissariplus') }}</span>
                         </label>
-                        <label class="refactorytools-type-label">
-                            <input type="checkbox" class="form-check-input" id="refactorytools-show-done">
-                            <span>{{ __('Show finished', 'refactorytools') }}</span>
+                        <label class="pellissariplus-type-label">
+                            <input type="checkbox" class="form-check-input" id="pellissariplus-show-done">
+                            <span>{{ __('Show finished', 'pellissariplus') }}</span>
                         </label>
 
-                        <div class="refactorytools-section-subtitle">{{ __('Asset types', 'refactorytools') }}</div>
-                        <ul class="refactorytools-actors">
+                        <div class="pellissariplus-section-subtitle">{{ __('Asset types', 'pellissariplus') }}</div>
+                        <ul class="pellissariplus-actors">
                             {% for type in types %}
                                 {% set type_items = items|filter(i => i.itemtype == type.itemtype) %}
-                                <li class="refactorytools-actor" data-actor="{{ type.itemtype }}">
-                                    <label class="refactorytools-actor-label">
-                                        <input type="checkbox" class="form-check-input refactorytools-actor-toggle"
+                                <li class="pellissariplus-actor" data-actor="{{ type.itemtype }}">
+                                    <label class="pellissariplus-actor-label">
+                                        <input type="checkbox" class="form-check-input pellissariplus-actor-toggle"
                                                value="{{ type.itemtype }}"
                                                data-color="{{ type.color }}"
                                                data-name="{{ type.label }}" checked>
-                                        <span class="refactorytools-avatar refactorytools-avatar-square"
-                                              style="--refactorytools-actor-color: {{ type.color }}">
+                                        <span class="pellissariplus-avatar pellissariplus-avatar-square"
+                                              style="--pellissariplus-actor-color: {{ type.color }}">
                                             <i class="{{ type.icon }}"></i>
                                         </span>
-                                        <span class="refactorytools-actor-name">{{ type.label }}</span>
-                                        <span class="badge bg-secondary-lt refactorytools-actor-badge">{{ type.count }}</span>
+                                        <span class="pellissariplus-actor-name">{{ type.label }}</span>
+                                        <span class="badge bg-secondary-lt pellissariplus-actor-badge">{{ type.count }}</span>
                                     </label>
-                                    {# Expande a lista de APARELHOS desse tipo, cada um com
-                                       a própria caixa — marcar o tipo já mostra todos; abrir
-                                       aqui é só para quem quer ver/filtrar UM aparelho em
-                                       específico, sem precisar desmarcar o tipo inteiro. #}
+                                    
                                     {% if type_items|length > 1 %}
-                                        <button type="button" class="refactorytools-actor-expand"
-                                                title="{{ __('Show individual assets', 'refactorytools') }}">
+                                        <button type="button" class="pellissariplus-actor-expand"
+                                                title="{{ __('Show individual assets', 'pellissariplus') }}">
                                             <i class="ti ti-chevron-down"></i>
                                         </button>
-                                        <ul class="refactorytools-actor-items" hidden>
+                                        <ul class="pellissariplus-actor-items" hidden>
                                             {% for item in type_items %}
                                                 <li>
-                                                    <label class="refactorytools-actor-label refactorytools-actor-item-label">
-                                                        <input type="checkbox" class="form-check-input refactorytools-item-toggle"
+                                                    <label class="pellissariplus-actor-label pellissariplus-actor-item-label">
+                                                        <input type="checkbox" class="form-check-input pellissariplus-item-toggle"
                                                                value="{{ item.id }}"
                                                                data-itemtype="{{ item.itemtype }}" checked>
-                                                        <span class="refactorytools-actor-name">{{ item.name }}</span>
+                                                        <span class="pellissariplus-actor-name">{{ item.name }}</span>
                                                     </label>
                                                 </li>
                                             {% endfor %}
@@ -178,26 +136,26 @@
                 {% endif %}
 
                 {% if can_view_history or can_manage or reads_all %}
-                    <div class="refactorytools-section refactorytools-section-footer">
+                    <div class="pellissariplus-section pellissariplus-section-footer">
                         {% if can_view_history %}
-                            <a href="{{ root_doc }}/plugins/refactorytools/front/reservation_history.php"
+                            <a href="{{ root_doc }}/plugins/pellissariplus/front/reservation_history.php"
                                class="btn btn-sm btn-ghost-secondary w-100 mb-1">
                                 <i class="ti ti-history"></i>
-                                {{ __('History', 'refactorytools') }}
+                                {{ __('History', 'pellissariplus') }}
                             </a>
                         {% endif %}
                         {% if can_manage %}
                             <a href="{{ root_doc }}/front/reservationitem.php"
                                class="btn btn-sm btn-ghost-secondary w-100 mb-1">
                                 <i class="ti ti-settings"></i>
-                                {{ __('Manage reservable items', 'refactorytools') }}
+                                {{ __('Manage reservable items', 'pellissariplus') }}
                             </a>
                         {% endif %}
                         {% if reads_all %}
-                            <a href="{{ root_doc }}/plugins/refactorytools/front/config.form.php?section=reservations"
+                            <a href="{{ root_doc }}/plugins/pellissariplus/front/config.form.php?section=reservations"
                                class="btn btn-sm btn-ghost-secondary w-100">
                                 <i class="ti ti-adjustments"></i>
-                                {{ __('Plugin configuration', 'refactorytools') }}
+                                {{ __('Plugin configuration', 'pellissariplus') }}
                             </a>
                         {% endif %}
                     </div>
@@ -205,121 +163,92 @@
             </div>
         </aside>
 
-        <main class="refactorytools-main card">
-            <div class="refactorytools-loading" hidden>
+        <main class="pellissariplus-main card">
+            <div class="pellissariplus-loading" hidden>
                 <div class="spinner-border spinner-border-sm"></div>
-                {{ __('Loading reservations…', 'refactorytools') }}
+                {{ __('Loading reservations…', 'pellissariplus') }}
             </div>
 
-            <div class="refactorytools-pane" data-pane="calendar">
-                <div id="refactorytools-calendar"></div>
+            <div class="pellissariplus-pane" data-pane="calendar">
+                <div id="pellissariplus-calendar"></div>
             </div>
 
-            <div class="refactorytools-pane" data-pane="list" hidden>
-                <div class="refactorytools-list"></div>
+            <div class="pellissariplus-pane" data-pane="list" hidden>
+                <div class="pellissariplus-list"></div>
             </div>
         </main>
     </div>
 </div>
 
-{# ------------------------------------------------------------------------ #}
-{# Nova reserva                                                              #}
-{#                                                                           #}
-{# A ordem dos campos é deliberada: DATA primeiro, item por último. Só depois#}
-{# de saber o período dá para saber o que está livre — mostrar a lista       #}
-{# completa (livre ou não) e só avisar do conflito depois de preencher tudo  #}
-{# é exatamente o problema que esta tela substitui (reservas combinadas num  #}
-{# chat, sem checar disponibilidade de verdade). O tipo de ativo e o item só #}
-{# ficam habilitados depois que a data é preenchida, e as opções vêm de      #}
-{# `ajax/reservation_availability.php` — só o que está de fato livre aparece.#}
-{#                                                                           #}
-{# Posta para `ajax/create_reservation.php`, endpoint do PRÓPRIO plugin, não #}
-{# para o formulário nativo do GLPI: ele reconfere a disponibilidade no      #}
-{# servidor (a lista do cliente é só conveniência) e exige a justificativa   #}
-{# antes de delegar a gravação para `Reservation::handleAddForm()` do core — #}
-{# a mesma rotina que confere conflito e expande a recorrência.              #}
-{# ------------------------------------------------------------------------ #}
 {% if can_reserve and items_count > 0 %}
-    <div class="modal fade" id="refactorytools-new-reservation" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="pellissariplus-new-reservation" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" method="post"
-                  action="{{ root_doc }}/plugins/refactorytools/ajax/create_reservation.php"
-                  id="refactorytools-new-reservation-form">
+                  action="{{ root_doc }}/plugins/pellissariplus/ajax/create_reservation.php"
+                  id="pellissariplus-new-reservation-form">
                 <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
 
                 <div class="modal-header">
-                    <h5 class="modal-title">{{ __('New reservation', 'refactorytools') }}</h5>
+                    <h5 class="modal-title">{{ __('New reservation', 'pellissariplus') }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"
-                            aria-label="{{ __('Close', 'refactorytools') }}"></button>
+                            aria-label="{{ __('Close', 'pellissariplus') }}"></button>
                 </div>
 
-                <div class="modal-body refactorytools-res-form">
+                <div class="modal-body pellissariplus-res-form">
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-sm-6">
-                            <label class="form-label required" for="refactorytools-res-begin">{{ __('Start', 'refactorytools') }}</label>
-                            {# Texto simples + flatpickr, não `type="datetime-local"`:
-                               o widget nativo do navegador para esse tipo de
-                               campo varia demais de um SO/navegador para outro
-                               e em vários deles não dá pra digitar a hora
-                               direto, só clicar nas setinhas. flatpickr é o
-                               que o resto do GLPI já usa para isso. #}
-                            <input type="text" class="form-control" id="refactorytools-res-begin"
+                            <label class="form-label required" for="pellissariplus-res-begin">{{ __('Start', 'pellissariplus') }}</label>
+                            
+                            <input type="text" class="form-control" id="pellissariplus-res-begin"
                                    name="resa[begin]" value="" required autocomplete="off">
                         </div>
                         <div class="col-12 col-sm-6">
-                            <label class="form-label required" for="refactorytools-res-end">{{ __('End', 'refactorytools') }}</label>
-                            <input type="text" class="form-control" id="refactorytools-res-end"
+                            <label class="form-label required" for="pellissariplus-res-end">{{ __('End', 'pellissariplus') }}</label>
+                            <input type="text" class="form-control" id="pellissariplus-res-end"
                                    name="resa[end]" value="" required autocomplete="off">
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label required" for="refactorytools-res-type">{{ __('Asset type', 'refactorytools') }}</label>
-                        <select class="form-select" id="refactorytools-res-type" required disabled>
-                            <option value="">{{ __('Fill in the dates above first', 'refactorytools') }}</option>
+                        <label class="form-label required" for="pellissariplus-res-type">{{ __('Asset type', 'pellissariplus') }}</label>
+                        <select class="form-select" id="pellissariplus-res-type" required disabled>
+                            <option value="">{{ __('Fill in the dates above first', 'pellissariplus') }}</option>
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label required" for="refactorytools-res-item">
-                            {{ __('Reservable item', 'refactorytools') }}
+                        <label class="form-label required" for="pellissariplus-res-item">
+                            {{ __('Reservable item', 'pellissariplus') }}
                         </label>
-                        <select class="form-select" id="refactorytools-res-item" name="items[]" required disabled>
+                        <select class="form-select" id="pellissariplus-res-item" name="items[]" required disabled>
                             <option value="">—</option>
                         </select>
-                        <div class="form-hint" id="refactorytools-res-availability-hint"></div>
+                        <div class="form-hint" id="pellissariplus-res-availability-hint"></div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label required" for="refactorytools-res-comment">
-                            {{ __('Reservation justification', 'refactorytools') }}
+                        <label class="form-label required" for="pellissariplus-res-comment">
+                            {{ __('Reservation justification', 'pellissariplus') }}
                         </label>
-                        <textarea class="form-control" id="refactorytools-res-comment" name="comment" rows="2"
-                                  placeholder="{{ __('What is it for?', 'refactorytools') }}" required></textarea>
+                        <textarea class="form-control" id="pellissariplus-res-comment" name="comment" rows="2"
+                                  placeholder="{{ __('What is it for?', 'pellissariplus') }}" required></textarea>
                     </div>
 
-                    {# "Criar compromisso vinculado" desativado a pedido —
-                       fica para depois. O campo `name="linked_kind"` nunca é
-                       enviado sem este `<select>`, então
-                       `ajax/create_reservation.php` (que já lida com a
-                       ausência do campo) não precisa de nenhuma mudança para
-                       isto voltar quando for reativado. #}
-
                     <div class="mb-3">
-                        <label class="form-label">{{ __('Reserve for', 'refactorytools') }}</label>
+                        <label class="form-label">{{ __('Reserve for', 'pellissariplus') }}</label>
                         <div class="d-flex gap-2 mb-2">
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="behalf_mode"
                                        id="behalf-myself" value="myself" checked>
-                                <label class="form-check-label" for="behalf-myself">{{ __('Yourself', 'refactorytools') }}</label>
+                                <label class="form-check-label" for="behalf-myself">{{ __('Yourself', 'pellissariplus') }}</label>
                             </div>
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="behalf_mode"
                                        id="behalf-other" value="other">
-                                <label class="form-check-label" for="behalf-other">{{ __('Another person', 'refactorytools') }}</label>
+                                <label class="form-check-label" for="behalf-other">{{ __('Another person', 'pellissariplus') }}</label>
                             </div>
                         </div>
-                        <div id="refactorytools-behalf-picker" hidden>
+                        <div id="pellissariplus-behalf-picker" hidden>
                             {{ 'User'|itemtype_dropdown({
                                 name: 'behalf_users_id',
                                 value: 0,
@@ -330,39 +259,36 @@
                         </div>
                     </div>
 
-                    {# Recorrência: mesmos nomes de campo (`periodicity[...]`)
-                       que o formulário nativo de reserva usa, então
-                       `Reservation::handleAddForm()` entende sem tradução. #}
                     <div class="mb-1">
-                        <label class="form-label" for="refactorytools-res-periodicity">{{ __('Repeat', 'refactorytools') }}</label>
-                        <select class="form-select" id="refactorytools-res-periodicity" name="periodicity[type]">
-                            <option value="">{{ __('Does not repeat', 'refactorytools') }}</option>
-                            <option value="day">{{ __('Every day', 'refactorytools') }}</option>
-                            <option value="week">{{ __('Every week', 'refactorytools') }}</option>
-                            <option value="month">{{ __('Every month', 'refactorytools') }}</option>
+                        <label class="form-label" for="pellissariplus-res-periodicity">{{ __('Repeat', 'pellissariplus') }}</label>
+                        <select class="form-select" id="pellissariplus-res-periodicity" name="periodicity[type]">
+                            <option value="">{{ __('Does not repeat', 'pellissariplus') }}</option>
+                            <option value="day">{{ __('Every day', 'pellissariplus') }}</option>
+                            <option value="week">{{ __('Every week', 'pellissariplus') }}</option>
+                            <option value="month">{{ __('Every month', 'pellissariplus') }}</option>
                         </select>
                     </div>
 
-                    <div class="refactorytools-res-periodicity-detail" hidden>
+                    <div class="pellissariplus-res-periodicity-detail" hidden>
                         <div class="row g-2 mt-1">
                             <div class="col-12 col-sm-6">
-                                <label class="form-label" for="refactorytools-res-periodicity-end">{{ __('Repeat until', 'refactorytools') }}</label>
-                                <input type="date" class="form-control" id="refactorytools-res-periodicity-end"
+                                <label class="form-label" for="pellissariplus-res-periodicity-end">{{ __('Repeat until', 'pellissariplus') }}</label>
+                                <input type="date" class="form-control" id="pellissariplus-res-periodicity-end"
                                        name="periodicity[end]">
                             </div>
-                            <div class="col-12 col-sm-6 refactorytools-res-periodicity-month" hidden>
-                                <label class="form-label" for="refactorytools-res-periodicity-subtype">{{ __('Monthly pattern', 'refactorytools') }}</label>
-                                <select class="form-select" id="refactorytools-res-periodicity-subtype" name="periodicity[subtype]">
-                                    <option value="date">{{ __('Same date every month', 'refactorytools') }}</option>
-                                    <option value="day">{{ __('Same weekday every month', 'refactorytools') }}</option>
+                            <div class="col-12 col-sm-6 pellissariplus-res-periodicity-month" hidden>
+                                <label class="form-label" for="pellissariplus-res-periodicity-subtype">{{ __('Monthly pattern', 'pellissariplus') }}</label>
+                                <select class="form-select" id="pellissariplus-res-periodicity-subtype" name="periodicity[subtype]">
+                                    <option value="date">{{ __('Same date every month', 'pellissariplus') }}</option>
+                                    <option value="day">{{ __('Same weekday every month', 'pellissariplus') }}</option>
                                 </select>
                             </div>
                         </div>
-                        <div class="refactorytools-res-periodicity-week" hidden>
-                            <div class="form-label mt-2 mb-1">{{ __('On these days', 'refactorytools') }}</div>
+                        <div class="pellissariplus-res-periodicity-week" hidden>
+                            <div class="form-label mt-2 mb-1">{{ __('On these days', 'pellissariplus') }}</div>
                             <div class="d-flex flex-wrap gap-2">
-                                {% for day, label in {'Monday': __('Mon', 'refactorytools'), 'Tuesday': __('Tue', 'refactorytools'), 'Wednesday': __('Wed', 'refactorytools'), 'Thursday': __('Thu', 'refactorytools'), 'Friday': __('Fri', 'refactorytools'), 'Saturday': __('Sat', 'refactorytools'), 'Sunday': __('Sun', 'refactorytools')} %}
-                                    <label class="refactorytools-res-day-toggle">
+                                {% for day, label in {'Monday': __('Mon', 'pellissariplus'), 'Tuesday': __('Tue', 'pellissariplus'), 'Wednesday': __('Wed', 'pellissariplus'), 'Thursday': __('Thu', 'pellissariplus'), 'Friday': __('Fri', 'pellissariplus'), 'Saturday': __('Sat', 'pellissariplus'), 'Sunday': __('Sun', 'pellissariplus')} %}
+                                    <label class="pellissariplus-res-day-toggle">
                                         <input type="checkbox" name="periodicity[days][{{ day }}]" value="1">
                                         <span>{{ label }}</span>
                                     </label>
@@ -371,21 +297,18 @@
                         </div>
                     </div>
 
-                    {# Aviso escrito para quem reserva, não para quem mantém o
-                       sistema: diz o que vai acontecer com ELE, sem citar o
-                       nome do produto nem o mecanismo interno. #}
-                    <div class="refactorytools-res-note mt-3">
+                    <div class="pellissariplus-res-note mt-3">
                         <i class="ti ti-info-circle"></i>
-                        <span>{{ __('The item is held only for you during this period. If someone has already reserved it, we will tell you and nothing is saved.', 'refactorytools') }}</span>
+                        <span>{{ __('The item is held only for you during this period. If someone has already reserved it, we will tell you and nothing is saved.', 'pellissariplus') }}</span>
                     </div>
                 </div>
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-ghost-secondary" data-bs-dismiss="modal">
-                        {{ __('Cancel', 'refactorytools') }}
+                        {{ __('Cancel', 'pellissariplus') }}
                     </button>
                     <button type="submit" class="btn btn-primary">
-                        <i class="ti ti-calendar-plus"></i>{{ __('Reserve', 'refactorytools') }}
+                        <i class="ti ti-calendar-plus"></i>{{ __('Reserve', 'pellissariplus') }}
                     </button>
                 </div>
             </form>
@@ -394,21 +317,21 @@
 
     <script>
         // Comportamento do modal de nova reserva. Fica aqui, e não no
-        // refactorytools.js compartilhado, porque é específico desta tela: o
-        // refactorytools.js carrega em TODA página do GLPI (hook `add_javascript`),
+        // pellissariplus.js compartilhado, porque é específico desta tela: o
+        // pellissariplus.js carrega em TODA página do GLPI (hook `add_javascript`),
         // e este código só existe onde o formulário existe.
         $(function () {
-            var $modal   = $('#refactorytools-new-reservation');
-            var $begin   = $('#refactorytools-res-begin');
-            var $end     = $('#refactorytools-res-end');
-            var $type    = $('#refactorytools-res-type');
-            var $item    = $('#refactorytools-res-item');
-            var $hint    = $('#refactorytools-res-availability-hint');
+            var $modal   = $('#pellissariplus-new-reservation');
+            var $begin   = $('#pellissariplus-res-begin');
+            var $end     = $('#pellissariplus-res-end');
+            var $type    = $('#pellissariplus-res-type');
+            var $item    = $('#pellissariplus-res-item');
+            var $hint    = $('#pellissariplus-res-availability-hint');
             var labels = {
-                choose_type: {{ __('Choose an asset type', 'refactorytools')|json_encode|raw }},
-                choose_item: {{ __('Choose an item', 'refactorytools')|json_encode|raw }},
-                fill_dates:  {{ __('Fill in the dates above first', 'refactorytools')|json_encode|raw }},
-                no_items:    {{ __('Nothing is free for this period.', 'refactorytools')|json_encode|raw }}
+                choose_type: {{ __('Choose an asset type', 'pellissariplus')|json_encode|raw }},
+                choose_item: {{ __('Choose an item', 'pellissariplus')|json_encode|raw }},
+                fill_dates:  {{ __('Fill in the dates above first', 'pellissariplus')|json_encode|raw }},
+                no_items:    {{ __('Nothing is free for this period.', 'pellissariplus')|json_encode|raw }}
             };
             var availableItems = [];
             var fetchToken = 0;
@@ -498,7 +421,7 @@
 
                 var token = ++fetchToken;
 
-                $.getJSON({{ (root_doc ~ '/plugins/refactorytools/ajax/reservation_availability.php')|json_encode|raw }}, {
+                $.getJSON({{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_availability.php')|json_encode|raw }}, {
                     begin: begin,
                     end: end
                 }).done(function (data) {
@@ -536,20 +459,20 @@
             // Recorrência: mostra só os campos que fazem sentido para o tipo
             // escolhido (dias da semana só para "toda semana", padrão mensal
             // só para "todo mês").
-            $(document).on('change', '.refactorytools-res-day-toggle input', function () {
-                $(this).closest('.refactorytools-res-day-toggle').toggleClass('is-checked', this.checked);
+            $(document).on('change', '.pellissariplus-res-day-toggle input', function () {
+                $(this).closest('.pellissariplus-res-day-toggle').toggleClass('is-checked', this.checked);
             });
 
-            $('#refactorytools-res-periodicity').on('change', function () {
+            $('#pellissariplus-res-periodicity').on('change', function () {
                 var type = $(this).val();
-                $('.refactorytools-res-periodicity-detail').prop('hidden', !type);
-                $('.refactorytools-res-periodicity-week').prop('hidden', type !== 'week');
-                $('.refactorytools-res-periodicity-month').prop('hidden', type !== 'month');
+                $('.pellissariplus-res-periodicity-detail').prop('hidden', !type);
+                $('.pellissariplus-res-periodicity-week').prop('hidden', type !== 'week');
+                $('.pellissariplus-res-periodicity-month').prop('hidden', type !== 'month');
             });
 
             $('input[name="behalf_mode"]').on('change', function () {
                 var isOther = $(this).val() === 'other';
-                $('#refactorytools-behalf-picker').prop('hidden', !isOther);
+                $('#pellissariplus-behalf-picker').prop('hidden', !isOther);
             });
 
         });
@@ -558,32 +481,32 @@
 
 <script>
     $(function () {
-        GlpiRefactoryTools.init({
+        GlpiRefactory.init({
             root_doc: {{ root_doc|json_encode|raw }},
-            events_url: {{ (root_doc ~ '/plugins/refactorytools/ajax/reservation_events.php')|json_encode|raw }},
+            events_url: {{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_events.php')|json_encode|raw }},
             me: {{ me }},
             default_mode: {{ default_mode|json_encode|raw }},
             // O eixo desta tela é o item reservável, não a pessoa.
             actor_param: 'itemtypes',
-            resource_prefix: {{ constant('GlpiPlugin\\Refactorytools\\ReservationView::RESOURCE_PREFIX')|json_encode|raw }},
+            resource_prefix: {{ constant('GlpiPlugin\\Pellissariplus\\ReservationView::RESOURCE_PREFIX')|json_encode|raw }},
             // Faixas aqui são itens, não pessoas: não existe reatribuir uma
             // reserva arrastando de uma faixa para outra.
             resource_itemtype: null,
             labels: {
-                no_actor: {{ __('Select at least one asset type in the sidebar.', 'refactorytools')|json_encode|raw }},
-                no_event: {{ __('No reservation in this period.', 'refactorytools')|json_encode|raw }},
-                person: {{ __('Item', 'refactorytools')|json_encode|raw }},
-                allday: {{ __('All day', 'refactorytools')|json_encode|raw }},
-                col_when: {{ __('When', 'refactorytools')|json_encode|raw }},
-                col_who: {{ __('Item', 'refactorytools')|json_encode|raw }},
-                col_type: {{ __('Note', 'refactorytools')|json_encode|raw }},
-                col_subject: {{ __('Reserved by', 'refactorytools')|json_encode|raw }},
-                col_state: {{ __('Status', 'refactorytools')|json_encode|raw }},
-                edit_item: {{ __('Edit', 'refactorytools')|json_encode|raw }},
-                cancel_item: {{ __('Cancel reservation', 'refactorytools')|json_encode|raw }},
-                confirm_cancel_item: {{ __('Cancel this reservation? This cannot be undone.', 'refactorytools')|json_encode|raw }},
-                item_cancelled: {{ __('Reservation cancelled.', 'refactorytools')|json_encode|raw }},
-                cancel_item_failed: {{ __('Could not cancel this reservation.', 'refactorytools')|json_encode|raw }}
+                no_actor: {{ __('Select at least one asset type in the sidebar.', 'pellissariplus')|json_encode|raw }},
+                no_event: {{ __('No reservation in this period.', 'pellissariplus')|json_encode|raw }},
+                person: {{ __('Item', 'pellissariplus')|json_encode|raw }},
+                allday: {{ __('All day', 'pellissariplus')|json_encode|raw }},
+                col_when: {{ __('When', 'pellissariplus')|json_encode|raw }},
+                col_who: {{ __('Item', 'pellissariplus')|json_encode|raw }},
+                col_type: {{ __('Note', 'pellissariplus')|json_encode|raw }},
+                col_subject: {{ __('Reserved by', 'pellissariplus')|json_encode|raw }},
+                col_state: {{ __('Status', 'pellissariplus')|json_encode|raw }},
+                edit_item: {{ __('Edit', 'pellissariplus')|json_encode|raw }},
+                cancel_item: {{ __('Cancel reservation', 'pellissariplus')|json_encode|raw }},
+                confirm_cancel_item: {{ __('Cancel this reservation? This cannot be undone.', 'pellissariplus')|json_encode|raw }},
+                item_cancelled: {{ __('Reservation cancelled.', 'pellissariplus')|json_encode|raw }},
+                cancel_item_failed: {{ __('Could not cancel this reservation.', 'pellissariplus')|json_encode|raw }}
             }
         });
     });

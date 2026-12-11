@@ -1,5 +1,5 @@
 /*
- * RefactoryTools — estilos da agenda remodelada.
+ * Pellissari Plus — estilos da agenda remodelada.
  *
  * Todas as cores saem das variáveis do Tabler que o GLPI 11 já define
  * (--tblr-*), nunca de valores fixos. É o que faz a tela seguir o tema
@@ -10,18 +10,56 @@
  * (cor por tipo de compromisso) porque são dados, não tema.
  */
 
+/* =========================================================================
+   ÍNDICE DE SEÇÕES (organização por tela/feature — padrão Project Flow)
+   -------------------------------------------------------------------------
+    0. Tokens de design (:root --pl-*)
+    1. Layout da agenda (página, topbar, corpo, sidebar)
+    2. Indicadores, seletor de visão, botões da barra
+    3. Barra lateral: tipos de ativo, pessoas, avatares
+    4. Calendário (FullCalendar): eventos, estados, tooltip, notas
+    5. Modo Lista
+    6. Modo Kanban
+    7. Visibilidade e marcadores de tipo
+    8. Chamados como técnico
+    9. Configuração: cores por tipo
+   10. Reservas: marcador, formulário, recorrência
+   11. Reuniões: convidados no popover do compromisso
+   12. Módulo de tarefas: barra de ações do card
+   13. Módulo de tarefas: modal de conclusão e popovers (pendência/planejar)
+   ========================================================================= */
+
+/* =========================================================================
+   0. Tokens de design — camada --pl-* mapeada ao Tabler do GLPI 11.
+   Centraliza raio, sombra, superfícies e cores derivadas num só lugar, para
+   que um ajuste global não exija caçar valores espalhados. Todo token tem
+   fallback ao tema, preservando claro/escuro da instância.
+   ========================================================================= */
+:root {
+  --pl-surface: var(--tblr-bg-surface, #fff);
+  --pl-surface-soft: var(--tblr-bg-surface-secondary, #f7f8fb);
+  --pl-border: var(--tblr-border-color, rgba(98, 105, 118, 0.16));
+  --pl-text: var(--tblr-body-color, #1f2937);
+  --pl-muted: var(--tblr-secondary, #6b7280);
+  --pl-primary: var(--tblr-primary, #206bc4);
+  --pl-warning: var(--tblr-warning, #f59f00);
+  --pl-danger: var(--tblr-danger, #d63939);
+  --pl-radius-pill: 999px;
+  --pl-radius-circle: 50%;
+}
+
 /* --------------------------------------------------------------------- */
 /* Layout                                                                 */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-page {
+.pellissariplus-page {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     min-height: 0;
 }
 
-.refactorytools-topbar {
+.pellissariplus-topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -29,14 +67,14 @@
     gap: 0.75rem;
 }
 
-.refactorytools-body {
+.pellissariplus-body {
     display: flex;
     align-items: stretch;
     gap: 0.75rem;
     min-height: 0;
 }
 
-.refactorytools-sidebar {
+.pellissariplus-sidebar {
     flex: 0 0 264px;
     max-width: 264px;
     overflow: hidden;
@@ -49,11 +87,11 @@
    o usuário tinha que rolar a lateral para achar "Gerenciar compartilhamentos"
    enquanto o resto da tela estava parado. Uma lista de agendas é curta; não
    vale um contêiner rolável só para ela. */
-.refactorytools-sidebar-scroll {
+.pellissariplus-sidebar-scroll {
     padding: 0.875rem;
 }
 
-.refactorytools-main {
+.pellissariplus-main {
     flex: 1 1 auto;
     min-width: 0;
     padding: 0.5rem 0.75rem 0.75rem;
@@ -62,11 +100,11 @@
 
 /* Um painel por modo. O do calendário fica no DOM mesmo escondido: o
    FullCalendar é o motor de datas dos três modos e precisa continuar vivo. */
-.refactorytools-pane[hidden] {
+.pellissariplus-pane[hidden] {
     display: none;
 }
 
-.refactorytools-subbar {
+.pellissariplus-subbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -74,41 +112,41 @@
     gap: 0.75rem;
 }
 
-.refactorytools-subopts {
+.pellissariplus-subopts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
 }
 
-.refactorytools-subbar-label {
+.pellissariplus-subbar-label {
     font-size: 0.75rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     margin-right: 0.25rem;
 }
 
-.refactorytools-nav {
+.pellissariplus-nav {
     display: flex;
     align-items: center;
     gap: 0.75rem;
 }
 
-.refactorytools-period {
+.pellissariplus-period {
     font-size: 1.0625rem;
     font-weight: 600;
     text-transform: capitalize;
 }
 
-.refactorytools-hint {
+.pellissariplus-hint {
     display: flex;
     gap: 0.375rem;
     font-size: 0.75rem;
     line-height: 1.35;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     margin-bottom: 0.5rem;
 }
 
-.refactorytools-hint .ti {
+.pellissariplus-hint .ti {
     flex: 0 0 auto;
     margin-top: 0.1rem;
 }
@@ -117,11 +155,11 @@
    os nomes em linha — numa tela estreita, um calendário de 200px não serve
    para nada, e a lista de agendas é curta. */
 @media (max-width: 991.98px) {
-    .refactorytools-body {
+    .pellissariplus-body {
         flex-direction: column;
     }
 
-    .refactorytools-sidebar {
+    .pellissariplus-sidebar {
         flex: 1 1 auto;
         max-width: none;
     }
@@ -129,7 +167,7 @@
     /* Em tela estreita a barra lateral vira uma faixa acima do calendário.
        Aqui a rolagem própria faz sentido: sem ela, a lista empurraria o
        calendário inteiro para fora da primeira dobra. */
-    .refactorytools-sidebar-scroll {
+    .pellissariplus-sidebar-scroll {
         max-height: 18rem;
         overflow-y: auto;
     }
@@ -139,33 +177,33 @@
 /* Indicadores                                                            */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-kpis {
+.pellissariplus-kpis {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
 }
 
-.refactorytools-kpi {
+.pellissariplus-kpi {
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-width: 7.5rem;
     padding: 0.5rem 0.875rem;
-    border: 1px solid var(--tblr-border-color);
+    border: 1px solid var(--pl-border);
     border-radius: var(--tblr-border-radius);
-    background: var(--tblr-card-bg, var(--tblr-bg-surface));
+    background: var(--tblr-card-bg, var(--pl-surface));
 }
 
-.refactorytools-kpi-value {
+.pellissariplus-kpi-value {
     font-size: 1.375rem;
     font-weight: 600;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 
-.refactorytools-kpi-label {
+.pellissariplus-kpi-label {
     font-size: 0.75rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     text-transform: uppercase;
     letter-spacing: 0.02em;
 }
@@ -174,14 +212,14 @@
 /* Seletor de visão                                                       */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-modes .btn,
-.refactorytools-team-toggle,
-.refactorytools-ranges .btn,
-.refactorytools-kanban-opts .btn,
-.refactorytools-nav .btn {
-    border: 1px solid var(--tblr-border-color);
-    background: var(--tblr-card-bg, var(--tblr-bg-surface));
-    color: var(--tblr-body-color);
+.pellissariplus-modes .btn,
+.pellissariplus-team-toggle,
+.pellissariplus-ranges .btn,
+.pellissariplus-kanban-opts .btn,
+.pellissariplus-nav .btn {
+    border: 1px solid var(--pl-border);
+    background: var(--tblr-card-bg, var(--pl-surface));
+    color: var(--pl-text);
 }
 
 /* Botões da barra superior e da barra de opções (Novo compromisso/Nova
@@ -191,17 +229,17 @@
    o quanto são clicados. `!important` só no padding/fonte porque a marcação
    continua com `.btn-sm` (mantém os ícones e o espaçamento entre eles
    coerentes com o resto do GLPI); o que muda aqui é só a área de toque. */
-.refactorytools-topbar .btn,
-.refactorytools-subbar .btn,
-#refactorytools-group-manager-toggle {
+.pellissariplus-topbar .btn,
+.pellissariplus-subbar .btn,
+#pellissariplus-group-manager-toggle {
     padding: 0.5rem 0.875rem !important;
     font-size: 0.9375rem !important;
     line-height: 1.4 !important;
 }
 
-.refactorytools-topbar .btn .ti,
-.refactorytools-subbar .btn .ti,
-#refactorytools-group-manager-toggle .ti {
+.pellissariplus-topbar .btn .ti,
+.pellissariplus-subbar .btn .ti,
+#pellissariplus-group-manager-toggle .ti {
     font-size: 1.0625rem;
     vertical-align: -0.15em;
 }
@@ -216,36 +254,36 @@
    (o `<i>` é sempre o único filho ELEMENTO do botão, texto ao lado é nó de
    texto, não conta) — por isso a exceção abaixo, pelas classes dos botões
    que são só o ícone (navegação de período). */
-.refactorytools-topbar .btn .ti,
-.refactorytools-subbar .btn .ti,
-#refactorytools-group-manager-toggle .ti,
-.refactorytools-sidebar .btn .ti,
+.pellissariplus-topbar .btn .ti,
+.pellissariplus-subbar .btn .ti,
+#pellissariplus-group-manager-toggle .ti,
+.pellissariplus-sidebar .btn .ti,
 .modal .btn .ti {
     margin-right: 0.375rem;
 }
 
-.refactorytools-prev .ti,
-.refactorytools-next .ti {
+.pellissariplus-prev .ti,
+.pellissariplus-next .ti {
     margin-right: 0;
 }
 
 /* Aqui o ícone vem DEPOIS do texto ("See all my tickets →"), não antes. */
-.refactorytools-tech-seeall .ti {
+.pellissariplus-tech-seeall .ti {
     margin-left: 0.375rem;
 }
 
-.refactorytools-modes .btn.active,
-.refactorytools-ranges .btn.active,
-.refactorytools-kanban-opts .btn.active {
-    background: var(--tblr-primary);
-    border-color: var(--tblr-primary);
+.pellissariplus-modes .btn.active,
+.pellissariplus-ranges .btn.active,
+.pellissariplus-kanban-opts .btn.active {
+    background: var(--pl-primary);
+    border-color: var(--pl-primary);
     color: #fff;
 }
 
-.refactorytools-modes .btn:hover:not(.active),
-.refactorytools-ranges .btn:hover:not(.active),
-.refactorytools-kanban-opts .btn:hover:not(.active),
-.refactorytools-nav .btn:hover {
+.pellissariplus-modes .btn:hover:not(.active),
+.pellissariplus-ranges .btn:hover:not(.active),
+.pellissariplus-kanban-opts .btn:hover:not(.active),
+.pellissariplus-nav .btn:hover {
     background: var(--tblr-active-bg, rgba(0, 0, 0, 0.04));
 }
 
@@ -253,39 +291,39 @@
 /* Barra lateral                                                          */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-section + .refactorytools-section {
+.pellissariplus-section + .pellissariplus-section {
     margin-top: 1.125rem;
     padding-top: 1.125rem;
-    border-top: 1px solid var(--tblr-border-color);
+    border-top: 1px solid var(--pl-border);
 }
 
-.refactorytools-section-title {
+.pellissariplus-section-title {
     font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     margin-bottom: 0.5rem;
 }
 
 /* Subdivisão dentro de UMA seção (ex.: "Tipos de ativo" dentro de
-   "Filtros") — mais discreta que `.refactorytools-section-title`, que já marca o
+   "Filtros") — mais discreta que `.pellissariplus-section-title`, que já marca o
    início de um bloco novo. */
-.refactorytools-section-subtitle {
+.pellissariplus-section-subtitle {
     font-size: 0.6875rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     margin: 0.5rem 0 0.25rem;
 }
 
-.refactorytools-actors,
-.refactorytools-types {
+.pellissariplus-actors,
+.pellissariplus-types {
     list-style: none;
     margin: 0;
     padding: 0;
 }
 
-.refactorytools-actor-label,
-.refactorytools-type-label {
+.pellissariplus-actor-label,
+.pellissariplus-type-label {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -297,19 +335,19 @@
     font-size: 0.875rem;
 }
 
-.refactorytools-actor-label:hover,
-.refactorytools-type-label:hover {
+.pellissariplus-actor-label:hover,
+.pellissariplus-type-label:hover {
     background: var(--tblr-active-bg, rgba(var(--tblr-secondary-rgb, 110, 117, 130), 0.08));
 }
 
-.refactorytools-actor-name {
+.pellissariplus-actor-name {
     flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.refactorytools-actor-badge {
+.pellissariplus-actor-badge {
     font-size: 0.625rem;
     flex: 0 0 auto;
 }
@@ -317,15 +355,15 @@
 /* Expandir/recolher os aparelhos individuais de um tipo (ver
    templates/reservations.html.twig) — botão separado da caixa do tipo, para
    um clique nele não marcar/desmarcar o tipo por engano. */
-.refactorytools-actor {
+.pellissariplus-actor {
     position: relative;
 }
 
-.refactorytools-actor:has(.refactorytools-actor-expand) > .refactorytools-actor-label {
+.pellissariplus-actor:has(.pellissariplus-actor-expand) > .pellissariplus-actor-label {
     padding-right: 1.75rem;
 }
 
-.refactorytools-actor-expand {
+.pellissariplus-actor-expand {
     position: absolute;
     top: 0.3125rem;
     right: 0.375rem;
@@ -336,29 +374,29 @@
     justify-content: center;
     border: none;
     background: transparent;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     border-radius: var(--tblr-border-radius);
     cursor: pointer;
 }
 
-.refactorytools-actor-expand:hover {
+.pellissariplus-actor-expand:hover {
     background: var(--tblr-active-bg, rgba(var(--tblr-secondary-rgb, 110, 117, 130), 0.08));
 }
 
-.refactorytools-actor-expand .ti {
+.pellissariplus-actor-expand .ti {
     transition: transform 0.15s ease;
 }
 
-.refactorytools-actor-expand.is-open .ti {
+.pellissariplus-actor-expand.is-open .ti {
     transform: rotate(180deg);
 }
 
-.refactorytools-actor-items {
+.pellissariplus-actor-items {
     padding-left: 2rem;
     margin-bottom: 0.25rem;
 }
 
-.refactorytools-actor-item-label {
+.pellissariplus-actor-item-label {
     font-size: 0.8125rem;
     padding-top: 0.1875rem;
     padding-bottom: 0.1875rem;
@@ -366,22 +404,22 @@
 
 /* Avatar: a cor da pessoa é a mesma usada na borda dos eventos dela, para
    ligar visualmente a barra lateral ao calendário sem precisar de legenda. */
-.refactorytools-avatar {
+.pellissariplus-avatar {
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 50%;
+    border-radius: var(--pl-radius-circle);
     font-size: 0.6875rem;
     font-weight: 600;
     color: #fff;
-    background: var(--refactorytools-actor-color, var(--tblr-secondary));
+    background: var(--pellissariplus-actor-color, var(--pl-muted));
     overflow: hidden;
 }
 
-.refactorytools-avatar img {
+.pellissariplus-avatar img {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -390,40 +428,40 @@
 /* Selo de iniciais no PRÓPRIO evento do calendário, só quando o compromisso
    é de outra pessoa (ver `decorateEvent()`) — resolve "de quem é isso?" sem
    precisar abrir o popover ou comparar a cor da borda com a barra lateral. */
-.refactorytools-event-avatar {
+.pellissariplus-event-avatar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 1.125rem;
     height: 1.125rem;
     margin-right: 0.25rem;
-    border-radius: 50%;
+    border-radius: var(--pl-radius-circle);
     font-size: 0.5625rem;
     font-weight: 700;
     line-height: 1;
     color: #fff;
-    background: var(--refactorytools-actor-color, var(--tblr-secondary));
+    background: var(--pellissariplus-actor-color, var(--pl-muted));
     vertical-align: -0.2em;
 }
 
-.refactorytools-type-dot {
+.pellissariplus-type-dot {
     flex: 0 0 auto;
     width: 0.625rem;
     height: 0.625rem;
     border-radius: 3px;
 }
 
-.refactorytools-section-footer {
+.pellissariplus-section-footer {
     margin-top: 1rem;
 }
 
-.refactorytools-picker .select2-container {
+.pellissariplus-picker .select2-container {
     width: 100% !important;
 }
 
 /* Variante compacta: "Abrir outra agenda" ao lado de "Por pessoa", na barra
    de opções — largura fixa, não a largura toda de uma barra lateral. */
-.refactorytools-picker-inline .select2-container {
+.pellissariplus-picker-inline .select2-container {
     width: 14rem !important;
 }
 
@@ -431,67 +469,67 @@
 /* Calendário (FullCalendar 4, o embarcado no GLPI 11)                    */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-main .fc-toolbar h2 {
+.pellissariplus-main .fc-toolbar h2 {
     font-size: 1.0625rem;
     font-weight: 600;
 }
 
-.refactorytools-main .fc-toolbar .fc-button {
+.pellissariplus-main .fc-toolbar .fc-button {
     background: transparent;
-    border: 1px solid var(--tblr-border-color);
-    color: var(--tblr-body-color);
+    border: 1px solid var(--pl-border);
+    color: var(--pl-text);
     box-shadow: none;
     text-transform: capitalize;
     font-size: 0.8125rem;
     padding: 0.25rem 0.625rem;
 }
 
-.refactorytools-main .fc-toolbar .fc-button:hover {
+.pellissariplus-main .fc-toolbar .fc-button:hover {
     background: var(--tblr-active-bg, rgba(0, 0, 0, 0.04));
 }
 
-.refactorytools-main .fc-toolbar .fc-button-active,
-.refactorytools-main .fc-toolbar .fc-button:active {
-    background: var(--tblr-primary);
-    border-color: var(--tblr-primary);
+.pellissariplus-main .fc-toolbar .fc-button-active,
+.pellissariplus-main .fc-toolbar .fc-button:active {
+    background: var(--pl-primary);
+    border-color: var(--pl-primary);
     color: #fff;
 }
 
-.refactorytools-main .fc-view-container {
+.pellissariplus-main .fc-view-container {
     background: transparent;
 }
 
-.refactorytools-main .fc-widget-header,
-.refactorytools-main .fc-widget-content {
-    border-color: var(--tblr-border-color);
+.pellissariplus-main .fc-widget-header,
+.pellissariplus-main .fc-widget-content {
+    border-color: var(--pl-border);
 }
 
-.refactorytools-main .fc-day-header {
+.pellissariplus-main .fc-day-header {
     padding: 0.5rem 0;
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.02em;
-    color: var(--tblr-secondary);
-    border-color: var(--tblr-border-color);
+    color: var(--pl-muted);
+    border-color: var(--pl-border);
 }
 
-.refactorytools-main .fc-today {
+.pellissariplus-main .fc-today {
     background: rgba(var(--tblr-primary-rgb, 32, 107, 196), 0.06) !important;
 }
 
-.refactorytools-main .fc-axis,
-.refactorytools-main .fc-time-grid .fc-slats td {
+.pellissariplus-main .fc-axis,
+.pellissariplus-main .fc-time-grid .fc-slats td {
     font-size: 0.75rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
 }
 
 /* Eventos: cantos arredondados, sem borda dura, e uma barra à esquerda na
    cor da pessoa — é o que permite distinguir de quem é o compromisso nas
    visões sobrepostas (dia/semana), onde não existe uma raia por pessoa. */
-.refactorytools-main .fc-event {
+.pellissariplus-main .fc-event {
     border: none;
-    border-left: 3px solid var(--tblr-border-color);
+    border-left: 3px solid var(--pl-border);
     border-radius: 5px;
     padding: 1px 4px;
     font-size: 0.75rem;
@@ -499,12 +537,12 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.refactorytools-main .fc-event .fc-title {
+.pellissariplus-main .fc-event .fc-title {
     font-weight: 600;
     white-space: normal;
 }
 
-.refactorytools-main .fc-event .refactorytools-event-meta {
+.pellissariplus-main .fc-event .pellissariplus-event-meta {
     display: block;
     font-size: 0.6875rem;
     opacity: 0.85;
@@ -513,7 +551,7 @@
     white-space: nowrap;
 }
 
-.refactorytools-main .fc-event.refactorytools-event-done {
+.pellissariplus-main .fc-event.pellissariplus-event-done {
     opacity: 0.6;
 }
 
@@ -521,13 +559,13 @@
    Numa reserva, "encerrada" quer dizer apenas que o período passou — riscar
    sugeriria que ela foi cancelada, que é outra coisa. Lá basta a opacidade
    menor da regra acima. */
-.refactorytools-page:not(.refactorytools-page-reservations) .fc-event.refactorytools-event-done .fc-title {
+.pellissariplus-page:not(.pellissariplus-page-reservations) .fc-event.pellissariplus-event-done .fc-title {
     text-decoration: line-through;
 }
 
 /* Evento livre/ocupado: sem conteúdo, hachurado para sinalizar que o
    detalhe existe mas não está sendo mostrado a quem olha. */
-.refactorytools-main .fc-event.refactorytools-event-busy {
+.pellissariplus-main .fc-event.pellissariplus-event-busy {
     background-image: repeating-linear-gradient(
         45deg,
         rgba(255, 255, 255, 0.18) 0,
@@ -538,21 +576,21 @@
 }
 
 /* Visão de equipe: cabeçalho de raia com o nome da pessoa. */
-.refactorytools-main .fc-resource-area .fc-cell-text {
+.pellissariplus-main .fc-resource-area .fc-cell-text {
     font-size: 0.8125rem;
     font-weight: 500;
 }
 
-.refactorytools-main .fc-resource-area th,
-.refactorytools-main .fc-resource-area td {
-    border-color: var(--tblr-border-color);
+.pellissariplus-main .fc-resource-area th,
+.pellissariplus-main .fc-resource-area td {
+    border-color: var(--pl-border);
 }
 
 /* --------------------------------------------------------------------- */
 /* Estados                                                                */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-loading {
+.pellissariplus-loading {
     position: absolute;
     top: 0.5rem;
     right: 1rem;
@@ -561,63 +599,63 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.8125rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
 }
 
-.refactorytools-empty {
+.pellissariplus-empty {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     padding: 3rem 1rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     text-align: center;
 }
 
-.refactorytools-empty .ti {
+.pellissariplus-empty .ti {
     font-size: 2rem;
     opacity: 0.5;
 }
 
 /* Tooltip do evento (qtip do core não é usado aqui — um popover simples
    evita depender de uma lib que o GLPI pode trocar). */
-.refactorytools-popover {
+.pellissariplus-popover {
     position: absolute;
     z-index: 1080;
     min-width: 18rem;
     max-width: 27rem;
     padding: 1rem;
-    border: 1px solid var(--tblr-border-color);
+    border: 1px solid var(--pl-border);
     border-radius: var(--tblr-border-radius);
-    background: var(--tblr-card-bg, var(--tblr-bg-surface));
+    background: var(--tblr-card-bg, var(--pl-surface));
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
     font-size: 0.875rem;
 }
 
-.refactorytools-popover-title {
+.pellissariplus-popover-title {
     font-weight: 600;
     margin-bottom: 0.25rem;
 }
 
-.refactorytools-popover-meta {
-    color: var(--tblr-secondary);
+.pellissariplus-popover-meta {
+    color: var(--pl-muted);
     font-size: 0.75rem;
     margin-bottom: 0.5rem;
 }
 
-.refactorytools-popover-content {
+.pellissariplus-popover-content {
     max-height: 9rem;
     overflow: auto;
 }
 
 /* Nota do gestor: destacada com uma borda à esquerda para não ser confundida
-   com a descrição do próprio compromisso (`.refactorytools-popover-content`), que
+   com a descrição do próprio compromisso (`.pellissariplus-popover-content`), que
    vem do item e não de outra pessoa. */
-.refactorytools-popover-note {
+.pellissariplus-popover-note {
     margin-top: 0.5rem;
     padding: 0.5rem 0.625rem;
-    border-left: 3px solid var(--tblr-warning);
+    border-left: 3px solid var(--pl-warning);
     background: var(--tblr-warning-lt);
     border-radius: 0 var(--tblr-border-radius) var(--tblr-border-radius) 0;
     /* NÃO usar `--tblr-warning-fg`: esse token é o texto para cima da cor
@@ -630,17 +668,17 @@
        a mesma lógica de `.text-warning` sobre `.bg-warning-lt` no Tabler.
        Declarado aqui, no contêiner, para cascatear para TODOS os filhos
        (rótulo, texto, autor), sem precisar repetir em cada um. */
-    color: var(--tblr-warning);
+    color: var(--pl-warning);
 }
 
 /* Várias notas empilhadas (histórico) usam a mesma margem que uma nota só
    tinha entre si e o conteúdo acima; entre elas próprias já é a margem de
-   `.refactorytools-popover-note`. */
-.refactorytools-popover-notes .refactorytools-popover-note:first-child {
+   `.pellissariplus-popover-note`. */
+.pellissariplus-popover-notes .pellissariplus-popover-note:first-child {
     margin-top: 0.5rem;
 }
 
-.refactorytools-popover-note-label {
+.pellissariplus-popover-note-label {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -651,19 +689,19 @@
     margin-bottom: 0.125rem;
 }
 
-.refactorytools-popover-note-edit-one {
+.pellissariplus-popover-note-edit-one {
     width: 1.25rem;
     height: 1.25rem;
     padding: 0;
     text-transform: none;
 }
 
-.refactorytools-popover-note-text {
+.pellissariplus-popover-note-text {
     white-space: pre-wrap;
     word-break: break-word;
 }
 
-.refactorytools-popover-note-author {
+.pellissariplus-popover-note-author {
     margin-top: 0.25rem;
     font-size: 0.6875rem;
     /* Mesmo risco de `--tblr-secondary` (cor de texto GERAL, não pareada com
@@ -673,31 +711,31 @@
     opacity: 0.75;
 }
 
-.refactorytools-popover-note-edit {
+.pellissariplus-popover-note-edit {
     margin-top: 0.5rem;
 }
 
-.refactorytools-popover-note-edit .ti {
+.pellissariplus-popover-note-edit .ti {
     margin-right: 0.375rem;
 }
 
-.refactorytools-popover-actions {
+.pellissariplus-popover-actions {
     display: flex;
     gap: 0.375rem;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--tblr-border-color);
+    border-top: 1px solid var(--pl-border);
 }
 
-.refactorytools-popover-actions .ti {
+.pellissariplus-popover-actions .ti {
     margin-right: 0.375rem;
 }
 
-.refactorytools-popover-note-form {
+.pellissariplus-popover-note-form {
     margin-top: 0.5rem;
 }
 
-.refactorytools-popover-note-actions {
+.pellissariplus-popover-note-actions {
     display: flex;
     justify-content: flex-end;
     gap: 0.375rem;
@@ -708,17 +746,17 @@
 /* Modo Lista                                                             */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-list {
+.pellissariplus-list {
     padding: 0.25rem 0 0.5rem;
 }
 
-.refactorytools-list-day + .refactorytools-list-day {
+.pellissariplus-list-day + .pellissariplus-list-day {
     margin-top: 1.25rem;
 }
 
 /* O dia fica "grudado" no topo ao rolar: numa lista longa, sem isso o
    usuário perde a referência de qual data está lendo. */
-.refactorytools-list-daytitle {
+.pellissariplus-list-daytitle {
     position: sticky;
     top: 0;
     z-index: 2;
@@ -727,62 +765,62 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    color: var(--tblr-secondary);
-    background: var(--tblr-card-bg, var(--tblr-bg-surface));
-    border-bottom: 1px solid var(--tblr-border-color);
+    color: var(--pl-muted);
+    background: var(--tblr-card-bg, var(--pl-surface));
+    border-bottom: 1px solid var(--pl-border);
 }
 
-.refactorytools-list-table {
+.pellissariplus-list-table {
     margin-bottom: 0;
 }
 
-.refactorytools-list-table th {
+.pellissariplus-list-table th {
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.02em;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     font-weight: 600;
-    border-color: var(--tblr-border-color);
+    border-color: var(--pl-border);
 }
 
-.refactorytools-list-table td {
+.pellissariplus-list-table td {
     vertical-align: middle;
-    border-color: var(--tblr-border-color);
+    border-color: var(--pl-border);
 }
 
-.refactorytools-list-when {
+.pellissariplus-list-when {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     width: 1%;
 }
 
-.refactorytools-list-who,
-.refactorytools-list-type {
+.pellissariplus-list-who,
+.pellissariplus-list-type {
     white-space: nowrap;
     width: 1%;
 }
 
-.refactorytools-list-who,
-.refactorytools-list-type {
+.pellissariplus-list-who,
+.pellissariplus-list-type {
     display: table-cell;
 }
 
-.refactorytools-list-who > span,
-.refactorytools-list-type > span {
+.pellissariplus-list-who > span,
+.pellissariplus-list-type > span {
     vertical-align: middle;
 }
 
-.refactorytools-list-who .refactorytools-avatar,
-.refactorytools-list-type .refactorytools-type-dot {
+.pellissariplus-list-who .pellissariplus-avatar,
+.pellissariplus-list-type .pellissariplus-type-dot {
     margin-right: 0.375rem;
 }
 
-.refactorytools-list-state {
+.pellissariplus-list-state {
     width: 1%;
     white-space: nowrap;
 }
 
-.refactorytools-avatar-sm {
+.pellissariplus-avatar-sm {
     width: 1.375rem;
     height: 1.375rem;
     font-size: 0.5625rem;
@@ -792,7 +830,7 @@
 /* Modo Kanban                                                            */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-kanban {
+.pellissariplus-kanban {
     display: flex;
     gap: 0.75rem;
     align-items: flex-start;
@@ -800,32 +838,32 @@
     padding: 0.25rem 0 0.75rem;
 }
 
-.refactorytools-kanban-col {
+.pellissariplus-kanban-col {
     flex: 0 0 17rem;
     max-width: 17rem;
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--tblr-border-color);
+    border: 1px solid var(--pl-border);
     border-radius: var(--tblr-border-radius);
     background: var(--tblr-active-bg, rgba(var(--tblr-secondary-rgb, 110, 117, 130), 0.05));
 }
 
-.refactorytools-kanban-head {
+.pellissariplus-kanban-head {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.625rem 0.75rem;
-    border-bottom: 1px solid var(--tblr-border-color);
+    border-bottom: 1px solid var(--pl-border);
 }
 
-.refactorytools-kanban-dot {
+.pellissariplus-kanban-dot {
     flex: 0 0 auto;
     width: 0.5rem;
     height: 0.5rem;
-    border-radius: 50%;
+    border-radius: var(--pl-radius-circle);
 }
 
-.refactorytools-kanban-title {
+.pellissariplus-kanban-title {
     flex: 1 1 auto;
     font-size: 0.8125rem;
     font-weight: 600;
@@ -834,19 +872,19 @@
     white-space: nowrap;
 }
 
-.refactorytools-kanban-count {
+.pellissariplus-kanban-count {
     flex: 0 0 auto;
     min-width: 1.5rem;
     padding: 0 0.375rem;
     text-align: center;
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
-    color: var(--tblr-secondary);
-    background: var(--tblr-card-bg, var(--tblr-bg-surface));
-    border-radius: 999px;
+    color: var(--pl-muted);
+    background: var(--tblr-card-bg, var(--pl-surface));
+    border-radius: var(--pl-radius-pill);
 }
 
-.refactorytools-kanban-body {
+.pellissariplus-kanban-body {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -856,71 +894,71 @@
     overflow-y: auto;
 }
 
-.refactorytools-kanban-empty {
+.pellissariplus-kanban-empty {
     min-height: 2rem;
-    border: 1px dashed var(--tblr-border-color);
+    border: 1px dashed var(--pl-border);
     border-radius: var(--tblr-border-radius);
 }
 
-.refactorytools-kanban-card[draggable="true"] {
+.pellissariplus-kanban-card[draggable="true"] {
     cursor: grab;
 }
 
-.refactorytools-kanban-card.is-dragging {
+.pellissariplus-kanban-card.is-dragging {
     opacity: 0.4;
 }
 
-.refactorytools-kanban-head-draggable {
+.pellissariplus-kanban-head-draggable {
     cursor: grab;
 }
 
-.refactorytools-kanban-col.is-dragging {
+.pellissariplus-kanban-col.is-dragging {
     opacity: 0.4;
 }
 
-.refactorytools-kanban-col.is-drop-target .refactorytools-kanban-body {
+.pellissariplus-kanban-col.is-drop-target .pellissariplus-kanban-body {
     background: rgba(var(--tblr-primary-rgb, 32, 107, 196), 0.08);
-    outline: 2px dashed var(--tblr-primary);
+    outline: 2px dashed var(--pl-primary);
     outline-offset: -2px;
     border-radius: var(--tblr-border-radius);
 }
 
-.refactorytools-kanban-card {
+.pellissariplus-kanban-card {
     padding: 0.5rem 0.625rem;
-    border: 1px solid var(--tblr-border-color);
-    border-left: 3px solid var(--tblr-border-color);
+    border: 1px solid var(--pl-border);
+    border-left: 3px solid var(--pl-border);
     border-radius: var(--tblr-border-radius);
-    background: var(--tblr-card-bg, var(--tblr-bg-surface));
+    background: var(--tblr-card-bg, var(--pl-surface));
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-.refactorytools-kanban-when {
+.pellissariplus-kanban-when {
     font-size: 0.6875rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     font-variant-numeric: tabular-nums;
     text-transform: capitalize;
 }
 
-.refactorytools-kanban-cardtitle {
+.pellissariplus-kanban-cardtitle {
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.3;
     margin: 0.125rem 0 0.375rem;
 }
 
-.refactorytools-kanban-cardtitle a {
+.pellissariplus-kanban-cardtitle a {
     color: inherit;
 }
 
-.refactorytools-kanban-foot {
+.pellissariplus-kanban-foot {
     display: flex;
     align-items: center;
     gap: 0.375rem;
 }
 
-.refactorytools-kanban-type {
+.pellissariplus-kanban-type {
     font-size: 0.6875rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -928,13 +966,13 @@
 
 /* Livre/ocupado no Kanban: mesma hachura do calendário, para o usuário
    reconhecer que ali existe um compromisso cujo detalhe ele não vê. */
-.refactorytools-kanban-card.refactorytools-event-busy .refactorytools-kanban-cardtitle {
-    color: var(--tblr-secondary);
+.pellissariplus-kanban-card.pellissariplus-event-busy .pellissariplus-kanban-cardtitle {
+    color: var(--pl-muted);
     font-style: italic;
 }
 
 @media (max-width: 575.98px) {
-    .refactorytools-kanban-col {
+    .pellissariplus-kanban-col {
         flex: 0 0 85vw;
         max-width: 85vw;
     }
@@ -949,8 +987,8 @@
    `.btn` do Tabler define `display:inline-block`. Sem esta regra, o botão
    "Equipe" continuaria visível fora do modo Calendário e os painéis dos
    modos inativos apareceriam empilhados. */
-.refactorytools-page [hidden],
-.refactorytools-shares [hidden] {
+.pellissariplus-page [hidden],
+.pellissariplus-shares [hidden] {
     display: none !important;
 }
 
@@ -958,50 +996,50 @@
    quanto nas células da tabela do modo Lista. Em `<td>` o contexto não é
    flex, então `flex: 0 0 auto` não dá dimensão a um span vazio e o ponto
    some — daí o display explícito. */
-.refactorytools-type-dot {
+.pellissariplus-type-dot {
     display: inline-block;
     vertical-align: middle;
 }
 
-.refactorytools-team-toggle.active,
-#refactorytools-group-manager-toggle.active {
-    background: var(--tblr-primary);
-    border-color: var(--tblr-primary);
+.pellissariplus-team-toggle.active,
+#pellissariplus-group-manager-toggle.active {
+    background: var(--pl-primary);
+    border-color: var(--pl-primary);
     color: #fff;
 }
 
 /* Tag de tipo do modo gerente de grupo: no evento a cor já é da PESSOA, então
    o tipo vira um rótulo de texto discreto em vez de uma cor própria. */
-.refactorytools-type-tag {
+.pellissariplus-type-tag {
     display: inline-block;
     vertical-align: middle;
     margin-left: 0.375rem;
     padding: 0 0.375rem;
-    border-radius: 999px;
+    border-radius: var(--pl-radius-pill);
     font-size: 0.6875rem;
     line-height: 1.5;
     background: rgba(255, 255, 255, 0.35);
     border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
-.refactorytools-list-type .refactorytools-type-tag,
-.refactorytools-kanban-type.refactorytools-type-tag {
+.pellissariplus-list-type .pellissariplus-type-tag,
+.pellissariplus-kanban-type.pellissariplus-type-tag {
     background: var(--tblr-secondary-lt);
     border-color: transparent;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
 }
 
 /* Ícone de informação ao lado de um título de seção da barra lateral. */
-.refactorytools-info {
+.pellissariplus-info {
     margin-left: 0.25rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     cursor: help;
     vertical-align: -0.1em;
 }
 
 /* Rodapé do cartão do Kanban: avatar, nome e tipo numa linha só. O nome
    encolhe antes do tipo, que é curto e serve de contexto. */
-.refactorytools-kanban-actor {
+.pellissariplus-kanban-actor {
     flex: 1 1 auto;
     min-width: 0;
     font-size: 0.6875rem;
@@ -1011,7 +1049,7 @@
     white-space: nowrap;
 }
 
-.refactorytools-kanban-type {
+.pellissariplus-kanban-type {
     flex: 0 0 auto;
     max-width: 45%;
 }
@@ -1020,13 +1058,13 @@
 /* Chamados como técnico                                                  */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-tech-kpis {
+.pellissariplus-tech-kpis {
     display: flex;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
 }
 
-.refactorytools-tech-kpi {
+.pellissariplus-tech-kpi {
     flex: 1 1 0;
     text-align: center;
     padding: 0.375rem 0.25rem;
@@ -1034,20 +1072,20 @@
     background: var(--tblr-active-bg, rgba(var(--tblr-secondary-rgb, 110, 117, 130), 0.08));
 }
 
-.refactorytools-tech-kpi-value {
+.pellissariplus-tech-kpi-value {
     display: block;
     font-weight: 600;
     font-size: 0.9375rem;
 }
 
-.refactorytools-tech-kpi-label {
+.pellissariplus-tech-kpi-label {
     display: block;
     font-size: 0.625rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     text-transform: uppercase;
 }
 
-.refactorytools-tech-seeall {
+.pellissariplus-tech-seeall {
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -1060,13 +1098,13 @@
 /* Configuração: cores por tipo                                           */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-color-grid {
+.pellissariplus-color-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
     gap: 0.375rem 1rem;
 }
 
-.refactorytools-color-row {
+.pellissariplus-color-row {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1076,22 +1114,22 @@
     cursor: pointer;
 }
 
-.refactorytools-color-row:hover {
+.pellissariplus-color-row:hover {
     background: var(--tblr-active-bg, rgba(var(--tblr-secondary-rgb, 110, 117, 130), 0.08));
 }
 
-.refactorytools-color-row input[type="color"] {
+.pellissariplus-color-row input[type="color"] {
     flex: 0 0 auto;
     width: 2.25rem;
     height: 1.75rem;
     padding: 0;
-    border: 1px solid var(--tblr-border-color);
+    border: 1px solid var(--pl-border);
     border-radius: var(--tblr-border-radius);
     background: none;
     cursor: pointer;
 }
 
-.refactorytools-color-name {
+.pellissariplus-color-name {
     flex: 1 1 auto;
     min-width: 0;
     font-size: 0.875rem;
@@ -1100,20 +1138,148 @@
     white-space: nowrap;
 }
 
-.refactorytools-color-reset {
+.pellissariplus-color-reset {
     flex: 0 0 auto;
     opacity: 0;
     transition: opacity .12s;
 }
 
-.refactorytools-color-row:hover .refactorytools-color-reset {
+.pellissariplus-color-row:hover .pellissariplus-color-reset {
     opacity: 1;
+}
+
+/* --------------------------------------------------------------------- */
+/* Configuração: polish visual + mini-CRUD de tipos customizados          */
+/* --------------------------------------------------------------------- */
+
+.pl-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    letter-spacing: 0.01em;
+}
+.pl-section-title > i {
+    font-size: 1.1rem;
+    color: var(--pl-primary);
+    opacity: 0.9;
+}
+
+/* Ícone do tipo nas grades de cor/tipos habilitados */
+.pl-type-icon {
+    flex: 0 0 auto;
+    font-size: 1.05rem;
+    width: 1.25rem;
+    text-align: center;
+    color: var(--pl-muted);
+}
+
+/* Seletor visual de ícone (grade de radios) */
+.pl-icon-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.pl-icon-option {
+    margin: 0;
+    cursor: pointer;
+}
+.pl-icon-option input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.pl-icon-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 1px solid var(--pl-border);
+    border-radius: 0.5rem;
+    background: var(--pl-surface);
+    color: var(--pl-muted);
+    font-size: 1.15rem;
+    transition: all .12s ease;
+}
+.pl-icon-option:hover .pl-icon-swatch {
+    border-color: var(--pl-primary);
+    color: var(--pl-primary);
+}
+.pl-icon-option input:checked + .pl-icon-swatch {
+    border-color: var(--pl-primary);
+    background: var(--pl-primary);
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(var(--tblr-primary-rgb, 32, 107, 196), 0.18);
+}
+.pl-icon-option input:focus-visible + .pl-icon-swatch {
+    outline: 2px solid var(--pl-primary);
+    outline-offset: 1px;
+}
+
+/* Badge colorido na tabela de tipos customizados */
+.pl-ct-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 0.55rem;
+    font-size: 1.1rem;
+}
+.pl-ct-table td {
+    vertical-align: middle;
+}
+.pl-ct-form {
+    padding: 0.5rem 0.25rem 0.25rem;
+}
+.pl-ct-edit-row > td {
+    padding: 0.75rem 1rem 1rem;
+}
+.pl-ct-newbox {
+    border-top: 1px dashed var(--pl-border);
+    padding-top: 1rem;
+}
+
+/* Campo injetado no formulário de categoria de tarefa */
+.pl-taskcat-field {
+    padding-top: 0.75rem;
+    padding-bottom: 0.25rem;
+}
+
+/* --------------------------------------------------------------------- */
+/* Comprimento consistente dos cards de tarefa na timeline                 */
+/* --------------------------------------------------------------------- */
+
+/* O card de tarefa deve ocupar toda a largura disponível da coluna da
+   timeline (como um acompanhamento), e não encolher para a largura do seu
+   conteúdo quando a barra de ações quebra em várias linhas. */
+.timeline-item[data-itemtype="TicketTask"]  .timeline-content,
+.timeline-item[data-itemtype="ChangeTask"]  .timeline-content,
+.timeline-item[data-itemtype="ProblemTask"] .timeline-content,
+.timeline-item.TicketTask  .timeline-content,
+.timeline-item.ChangeTask  .timeline-content,
+.timeline-item.ProblemTask .timeline-content {
+    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.timeline-item[data-itemtype="TicketTask"]  .timeline-content > .card,
+.timeline-item[data-itemtype="ChangeTask"]  .timeline-content > .card,
+.timeline-item[data-itemtype="ProblemTask"] .timeline-content > .card,
+.timeline-item.TicketTask  .timeline-content > .card,
+.timeline-item.ChangeTask  .timeline-content > .card,
+.timeline-item.ProblemTask .timeline-content > .card {
+    width: 100%;
 }
 
 /* Marcador de item reservável. Quadrado arredondado em vez de círculo: o
    avatar redondo é convenção de pessoa, e a tela de reservas lida com ativos.
    A diferença de forma evita confundir as duas telas de relance. */
-.refactorytools-avatar-square {
+.pellissariplus-avatar-square {
     border-radius: 5px;
     letter-spacing: -0.02em;
 }
@@ -1122,25 +1288,25 @@
 /* Formulário de nova reserva                                             */
 /* --------------------------------------------------------------------- */
 
-.refactorytools-res-form .form-label {
+.pellissariplus-res-form .form-label {
     font-weight: 500;
     margin-bottom: 0.25rem;
 }
 
 /* O campo datetime-local traz o ícone de calendário do navegador, que no
    tema escuro fica quase invisível. O filtro inverte só esse ícone. */
-.refactorytools-res-form input[type="datetime-local"] {
+.pellissariplus-res-form input[type="datetime-local"] {
     min-height: 2.375rem;
 }
 
-:root[data-bs-theme="dark"] .refactorytools-res-form input[type="datetime-local"]::-webkit-calendar-picker-indicator,
-:root[data-theme="dark"] .refactorytools-res-form input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+:root[data-bs-theme="dark"] .pellissariplus-res-form input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+:root[data-theme="dark"] .pellissariplus-res-form input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     filter: invert(1) opacity(0.7);
 }
 
 /* Aviso de rodapé do formulário: informativo, não um erro. Fundo suave em
    vez da borda vermelha que um `alert-danger` traria. */
-.refactorytools-res-note {
+.pellissariplus-res-note {
     display: flex;
     gap: 0.5rem;
     align-items: flex-start;
@@ -1149,16 +1315,16 @@
     background: var(--tblr-active-bg, rgba(var(--tblr-secondary-rgb, 110, 117, 130), 0.08));
     font-size: 0.8125rem;
     line-height: 1.4;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
 }
 
-.refactorytools-res-note .ti {
+.pellissariplus-res-note .ti {
     flex: 0 0 auto;
     margin-top: 0.1rem;
 }
 
 /* Marcador de TIPO na barra lateral: recebe um ícone em vez de iniciais. */
-.refactorytools-avatar .ti {
+.pellissariplus-avatar .ti {
     font-size: 0.9375rem;
     line-height: 1;
 }
@@ -1166,7 +1332,7 @@
 /* Versão pequena do marcador quadrado, usada na lista de tipos de
    compromisso — ali o marcador é só um selo de cor, não precisa do tamanho
    do avatar de pessoa/item. */
-.refactorytools-avatar-xs {
+.pellissariplus-avatar-xs {
     width: 1.25rem;
     height: 1.25rem;
     font-size: 0.6875rem;
@@ -1175,13 +1341,13 @@
 /* Dias da semana da recorrência de reserva: pílulas clicáveis, não uma
    tabela de checkboxes soltos — mais fácil de escanear numa fileira curta
    de sete opções. */
-.refactorytools-res-day-toggle {
+.pellissariplus-res-day-toggle {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     padding: 0.25rem 0.625rem;
-    border: 1px solid var(--tblr-border-color);
-    border-radius: 999px;
+    border: 1px solid var(--pl-border);
+    border-radius: var(--pl-radius-pill);
     font-size: 0.8125rem;
     cursor: pointer;
     margin: 0;
@@ -1189,63 +1355,63 @@
 
 /* `:has()` cobre a maioria dos navegadores atuais; `.is-checked` (alternada
    via JS) é o reforço para quem ainda não tem suporte. */
-.refactorytools-res-day-toggle:has(input:checked),
-.refactorytools-res-day-toggle.is-checked {
-    background: var(--tblr-primary);
-    border-color: var(--tblr-primary);
+.pellissariplus-res-day-toggle:has(input:checked),
+.pellissariplus-res-day-toggle.is-checked {
+    background: var(--pl-primary);
+    border-color: var(--pl-primary);
     color: #fff;
 }
 
-.refactorytools-res-day-toggle input {
+.pellissariplus-res-day-toggle input {
     position: absolute;
     opacity: 0;
     width: 0;
     height: 0;
 }
 
-.refactorytools-report-total {
+.pellissariplus-report-total {
     font-size: 2rem;
     font-weight: 700;
     line-height: 1.2;
 }
 
 /* Convidados de uma Reunião (ver `MeetingGuest`), no popover do compromisso. */
-.refactorytools-popover-guests {
+.pellissariplus-popover-guests {
     margin-top: 0.5rem;
 }
 
-.refactorytools-popover-guest-list {
+.pellissariplus-popover-guest-list {
     display: flex;
     flex-wrap: wrap;
     gap: 0.375rem;
 }
 
-.refactorytools-popover-guest {
+.pellissariplus-popover-guest {
     position: relative;
     cursor: default;
 }
 
 /* Selo no canto SUPERIOR do avatar — X vermelho para quem recusou. */
-.refactorytools-guest-declined::after {
+.pellissariplus-guest-declined::after {
     content: '';
     position: absolute;
     top: -0.25rem;
     right: -0.25rem;
     width: 0.9rem;
     height: 0.9rem;
-    border-radius: 50%;
-    background: var(--tblr-danger);
+    border-radius: var(--pl-radius-circle);
+    background: var(--pl-danger);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3Cline x1='6' y1='18' x2='18' y2='6'/%3E%3C/svg%3E");
     background-size: 65%;
     background-position: center;
     background-repeat: no-repeat;
-    border: 2px solid var(--tblr-bg-surface);
+    border: 2px solid var(--pl-surface);
 }
 
 /* Quem ainda não respondeu mas já tem outro compromisso no horário: avatar
    inteiro em cinza-escuro, não só um selo — é um aviso mais forte que "ainda
    não respondeu". */
-.refactorytools-guest-conflict {
+.pellissariplus-guest-conflict {
     background: #495057 !important;
     color: #fff !important;
     opacity: 0.85;
@@ -1272,13 +1438,41 @@
     display: none !important;
 }
 
-/* ---- Estado padrão da barra: abaixo do card (antes do JS reposicionar) ---- */
+/* Marcador nativo de "privado/interna" (eye-off + tooltip) nas TAREFAS: a ação de
+   privacidade foi remodelada para um botão na barra do plugin (ti-eye/ti-eye-off,
+   amarelo quando privada). Esconde só nas tarefas — em acompanhamentos/soluções o
+   marcador nativo continua valendo. */
+.timeline-item.TicketTask  .is-private,
+.timeline-item.ChangeTask  .is-private,
+.timeline-item.ProblemTask .is-private,
+.timeline-item[data-itemtype="TicketTask"]  .is-private,
+.timeline-item[data-itemtype="ChangeTask"]  .is-private,
+.timeline-item[data-itemtype="ProblemTask"] .is-private {
+    display: none !important;
+}
 
+/* ---- Anti-FOUC: a barra só aparece depois de posicionada ----
+   O PHP injeta .rt-task-actions no corpo do card; o JS a move para o header
+   (.timeline-item-buttons) ou, se não conseguir, marca --fallback. Enquanto não está
+   em nenhuma dessas posições, fica oculta — evita a piscada em que a barra aparece
+   embaixo do card antes de subir para o header. */
 .rt-task-actions {
+    display: none;
+}
+
+/* ---- Estado padrão da barra (quando já posicionada) ---- */
+
+.timeline-item-buttons .rt-task-actions,
+.rt-task-actions--fallback {
     display: flex;
     align-items: center;
     gap: 4px;
-    flex-wrap: nowrap;
+    /* Quebra em vez de estourar o card quando a janela está estreita ou o
+       navegador está com zoom alto (antes era nowrap, e os botões vazavam
+       para fora do card). */
+    flex-wrap: wrap;
+    row-gap: 4px;
+    max-width: 100%;
 }
 
 /* Quando o JS não conseguiu mover para o header (fallback) */
@@ -1309,15 +1503,48 @@
     flex-shrink: 0;
 }
 
+/* Controles nativos escondidos durante a edição de tarefa concluída
+   (Planejar tarefa / Excluir permanentemente). */
+.rt-force-hidden {
+    display: none !important;
+}
+
+/* Campos sem sentido numa tarefa de "Informação" (data, duração, planejar,
+   pendência): escondidos por classe PRÓPRIA para não colidir com .rt-force-hidden
+   (que o hardening usa em outros estados). */
+.rt-info-hidden {
+    display: none !important;
+}
+
+/* Criação de tarefa: em "A fazer" a duração e o "Salvar e adicionar à base de
+   conhecimento" ficam ocultos (a duração é informada ao concluir). */
+.rt-todo-hidden {
+    display: none !important;
+}
+
+/* Criação de tarefa: não se cria tarefa já Concluída. O select2 gera cada opção
+   com id "select2-<select>-result-<hash>-<valor>"; esconde a de valor 2 (Concluída). */
+.rt-state-create-dropdown .select2-results__option[id$="-2"] {
+    display: none !important;
+}
+
 /* Badge de estado */
 .rt-task-badge {
-    font-size: .68rem;
+    display: inline-flex;
+    align-items: center;
+    gap: .25em;
+    font-size: .72rem;
     font-weight: 600;
-    padding: .2em .5em;
-    border-radius: .3rem;
+    padding: .22em .6em;
+    border-radius: var(--pl-radius-pill);
     white-space: nowrap;
-    letter-spacing: .025em;
+    letter-spacing: .02em;
     line-height: 1.4;
+}
+
+.rt-task-badge .ti {
+    font-size: .82rem;
+    line-height: 1;
 }
 
 /* Botões compactos (lápis, lixeira, concluir) */
@@ -1328,6 +1555,88 @@
 }
 
 .rt-task-actions .btn i {
+    font-size: .88rem;
+    vertical-align: middle;
+}
+
+/* Altura mínima consistente para cards de tarefa.
+   Garante que o card tenha espaço suficiente para a barra de ações
+   mesmo quando o conteúdo da tarefa é curto.
+   O !important garante prioridade sobre o reset do core. */
+.timeline-item[data-itemtype="TicketTask"]  .card-body,
+.timeline-item[data-itemtype="ChangeTask"]  .card-body,
+.timeline-item[data-itemtype="ProblemTask"] .card-body,
+.timeline-item.TicketTask  .card-body,
+.timeline-item.ChangeTask  .card-body,
+.timeline-item.ProblemTask .card-body {
+    min-height: 52px !important;
+}
+
+/* Alinha o conteúdo da barra de ações ao centro vertical */
+.timeline-item[data-itemtype="TicketTask"]  .timeline-item-buttons,
+.timeline-item[data-itemtype="ChangeTask"]  .timeline-item-buttons,
+.timeline-item[data-itemtype="ProblemTask"] .timeline-item-buttons,
+.timeline-item.TicketTask  .timeline-item-buttons,
+.timeline-item.ChangeTask  .timeline-item-buttons,
+.timeline-item.ProblemTask .timeline-item-buttons {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+}
+
+/* ---- Popover de planejamento ---- */
+
+.rt-plan-popover {
+    position: fixed;
+    z-index: 10050;
+}
+
+.rt-plan-popover-inner {
+    min-width: 240px;
+    max-width: 300px;
+    border-radius: .5rem;
+    overflow: hidden;
+}
+
+.rt-plan-popover .card-header {
+    background: var(--pl-surface-soft);
+    font-size: .82rem;
+}
+
+.rt-plan-popover .form-label {
+    font-size: .78rem;
+    color: var(--pl-muted);
+}
+
+/* ---- Popover de pendência (motivo de pendência via select2) ---- */
+
+/* O popover é position:fixed com z-index alto; o dropdown do select2 do motivo
+   precisa aparecer ACIMA dele e não ser cortado pelo overflow do card. */
+#rt-pending-popover .rt-plan-popover-inner {
+    overflow: visible;
+    min-width: 280px;
+    max-width: 320px;
+}
+
+#rt-pending-popover .select2-container {
+    width: 100% !important;
+}
+
+/* select2 anexa o painel de opções ao <body>; sobe o z-index acima do popover. */
+.select2-container--open {
+    z-index: 10060;
+}
+.select2-container--open .select2-dropdown {
+    z-index: 10060;
+}
+
+/* Botão de planejamento: mesmo visual dos ícones de ação secundários */
+.rt-task-plan-btn {
+    padding: .15rem .38rem;
+    font-size: .78rem;
+    line-height: 1.4;
+}
+.rt-task-plan-btn i {
     font-size: .88rem;
     vertical-align: middle;
 }
@@ -1350,7 +1659,7 @@
     margin-bottom: 1rem;
 }
 
-/* Linha de label: ícone + rótulo + badge de obrigatoriedade */
+/* Linha de label: ícone + rótulo + asterisco de obrigatoriedade */
 .rt-cm-label-row {
     display: flex;
     align-items: center;
@@ -1359,7 +1668,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: .04em;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     margin-bottom: .4rem;
 }
 
@@ -1385,94 +1694,157 @@
 
 .rt-time-unit-label {
     font-size: .82rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-muted);
     min-width: 1.5rem;
 }
 
-/* Upload zone — cartão grande, amigável para toque */
-.rt-upload-zone {
+/* Editor de texto — visual estilo GLPI/TinyMCE */
+.rt-editor-wrapper {
+    border: 1px solid var(--pl-border);
+    border-radius: var(--tblr-border-radius, .375rem);
+    overflow: hidden;
+}
+
+.rt-editor-toolbar {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    gap: .1rem;
+    padding: .28rem .5rem;
+    background: var(--pl-surface-soft);
+    border-bottom: 1px solid var(--pl-border);
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.rt-editor-select {
+    font-size: .78rem;
+    padding: .15rem .28rem;
+    border: 1px solid var(--pl-border);
+    border-radius: 3px;
+    background: var(--pl-surface);
+    color: var(--pl-text);
+    min-width: 68px;
+    cursor: default;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.rt-editor-sep {
+    display: inline-block;
+    width: 1px;
+    height: 18px;
+    background: var(--pl-border);
+    margin: 0 .2rem;
+    flex-shrink: 0;
+}
+
+.rt-editor-btn {
+    min-width: 26px;
+    height: 26px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    font-size: .82rem;
+    cursor: default;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: .35rem;
-    padding: 1.5rem 1rem;
-    border: 2px dashed rgba(var(--tblr-border-color-rgb, 0, 0, 0), .25);
-    border-radius: .5rem;
-    background: rgba(var(--tblr-secondary-rgb), .03);
-    cursor: pointer;
-    transition: border-color .15s, background .15s;
-    text-align: center;
-    min-height: 120px;
-}
-
-.rt-upload-zone:hover {
-    border-color: var(--tblr-primary);
-    background: rgba(var(--tblr-primary-rgb), .04);
-}
-
-.rt-upload-zone.rt-drag-over {
-    border-color: var(--tblr-primary);
-    background: rgba(var(--tblr-primary-rgb), .08);
-    border-style: solid;
-}
-
-/* Ícone grande */
-.rt-upload-big-icon {
-    font-size: 2.2rem;
-    color: var(--tblr-secondary);
+    color: var(--pl-text);
+    padding: 0 4px;
+    flex-shrink: 0;
     line-height: 1;
-    display: block;
 }
 
-.rt-upload-hint-text {
+.rt-editor-btn-i em { font-style: italic; }
+
+/* "A" com sublinhado colorido (cor de texto) */
+.rt-editor-color-a {
+    display: inline-block;
+    font-weight: 600;
+    font-size: .82rem;
+    border-bottom: 3px solid #e97800;
+    line-height: 1.1;
+}
+
+/* "A" com fundo colorido (realce) */
+.rt-editor-hl-a {
+    display: inline-block;
+    font-weight: 600;
+    font-size: .82rem;
+    background: #ffe066;
+    padding: 0 1px;
+    line-height: 1.1;
+}
+
+.rt-editor-btn-more {
+    letter-spacing: .05em;
     font-size: .9rem;
-    color: var(--tblr-secondary);
-    font-weight: 500;
+    color: var(--pl-muted);
 }
 
-.rt-upload-sub-text {
-    font-size: .78rem;
-    color: var(--tblr-secondary);
-    opacity: .7;
+.rt-editor-area {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    resize: vertical;
+    min-height: 90px;
 }
 
-/* Estado idle: visível por padrão */
-.rt-upload-idle-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: .3rem;
+/* Upload de arquivo — visual estilo GLPI nativo */
+.rt-glpi-fileupload {
+    border: 1px solid var(--pl-border);
+    border-radius: var(--tblr-border-radius, .375rem);
+    background: rgba(var(--tblr-warning-rgb, 255, 193, 7), .05);
+    overflow: hidden;
+    transition: border-color .15s, background .15s;
 }
 
-/* Estado com arquivo: oculto por padrão */
-.rt-upload-done-state {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    gap: .3rem;
+.rt-glpi-fileupload.rt-drag-over {
+    border-color: var(--pl-primary);
+    background: rgba(var(--tblr-primary-rgb), .06);
 }
 
-/* Troca de estado via :has() (suportado desde Chrome 105 / Firefox 121 / Safari 15.4) */
-.rt-upload-zone:has(.rt-file-name-text.rt-has-file) .rt-upload-idle-state {
-    display: none;
-}
-
-.rt-upload-zone:has(.rt-file-name-text.rt-has-file) .rt-upload-done-state {
-    display: flex;
-}
-
-.rt-upload-zone:has(.rt-file-name-text.rt-has-file) {
+.rt-glpi-fileupload:has(.rt-file-name-text.rt-has-file) {
     border-color: var(--tblr-success);
-    border-style: solid;
     background: rgba(var(--tblr-success-rgb), .04);
 }
 
+.rt-glpi-fileupload-info {
+    font-size: .78rem;
+    color: var(--pl-muted);
+    padding: .3rem .75rem;
+    border-bottom: 1px solid var(--pl-border);
+    background: rgba(var(--tblr-secondary-rgb), .04);
+}
+
+.rt-glpi-fileupload-body {
+    padding: .6rem .75rem .75rem;
+    text-align: center;
+}
+
+.rt-glpi-drag-text {
+    font-size: .84rem;
+    color: var(--pl-muted);
+    margin-bottom: .5rem;
+}
+
+.rt-glpi-btn-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .6rem;
+    flex-wrap: wrap;
+}
+
 .rt-file-name-text {
-    font-size: .88rem;
+    font-size: .84rem;
+    color: var(--pl-muted);
+    word-break: break-all;
+}
+
+.rt-file-name-text.rt-has-file {
     color: var(--tblr-success);
     font-weight: 500;
-    word-break: break-all;
 }
 
 .rt-file-hidden {
@@ -1491,18 +1863,67 @@
 
 /* Dark mode */
 @media (prefers-color-scheme: dark) {
-    .rt-upload-zone {
-        border-color: rgba(255, 255, 255, .18);
-        background: rgba(0, 0, 0, .12);
+    .rt-editor-toolbar {
+        background: rgba(0, 0, 0, .2);
     }
-
-    .rt-upload-zone:hover,
-    .rt-upload-zone.rt-drag-over {
+    .rt-editor-select {
+        background: rgba(0, 0, 0, .3);
+    }
+    .rt-glpi-fileupload {
+        background: rgba(255, 193, 7, .04);
+    }
+    .rt-glpi-fileupload.rt-drag-over {
         background: rgba(var(--tblr-primary-rgb), .1);
     }
-
-    .rt-upload-zone:has(.rt-file-name-text.rt-has-file) {
+    .rt-glpi-fileupload:has(.rt-file-name-text.rt-has-file) {
         background: rgba(var(--tblr-success-rgb), .08);
     }
 }
 
+
+/* KB approval: diff e aba */
+.pl-kb-diff { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.pl-kb-diff-old, .pl-kb-diff-new { position: relative; border: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: var(--pl-radius, 8px); padding: 1.75rem .75rem .75rem; background: var(--tblr-bg-surface-secondary, #f8f9fa); }
+.pl-kb-diff-new { border-color: var(--tblr-green, #2fb344); background: rgba(47,179,68,.06); }
+.pl-kb-diff-old { border-color: var(--tblr-border-color, #e6e7e9); }
+.pl-kb-diff-tag { position: absolute; top: .4rem; left: .75rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; font-weight: 600; opacity: .7; }
+.pl-kb-richtext { max-height: 320px; overflow: auto; }
+.pl-kb-richtext img { max-width: 100%; height: auto; }
+@media (max-width: 768px) { .pl-kb-diff { grid-template-columns: 1fr; } }
+
+/* Editor de aprovadores: os selecionados viram chips AZUIS com um "x" VERMELHO
+   para remover — no próprio campo select2, sem lista duplicada acima. */
+.pl-kb-approvers-form .select2-selection--multiple {
+    min-height: 2.25rem;
+    padding: .15rem .25rem;
+}
+.pl-kb-approvers-form .select2-selection__choice {
+    background-color: var(--tblr-blue-lt, #e8f0fb) !important;
+    border: 1px solid rgba(var(--tblr-blue-rgb, 32, 107, 196), .35) !important;
+    color: var(--tblr-blue, #206bc4) !important;
+    border-radius: var(--pl-radius-pill, 999px) !important;
+    padding: .12rem .6rem .12rem .5rem !important;
+    margin: .2rem .25rem !important;
+    font-weight: 500;
+    display: inline-flex;
+    flex-direction: row-reverse;   /* o "x" fica à direita do nome */
+    align-items: center;
+    gap: .35rem;
+}
+.pl-kb-approvers-form .select2-selection__choice__remove {
+    color: var(--tblr-red, #d63939) !important;
+    background: transparent !important;
+    border: 0 !important;
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: .85;
+}
+.pl-kb-approvers-form .select2-selection__choice__remove:hover {
+    color: #fff !important;
+    background: var(--tblr-red, #d63939) !important;
+    border-radius: 50% !important;
+    opacity: 1;
+}

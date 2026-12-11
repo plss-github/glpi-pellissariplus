@@ -1,45 +1,20 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Entrada de menu do plugin em Assistência.
- *
- * Tem dois comportamentos, controlados pela configuração
- * `override_native_planning`:
- *
- *  - LIGADO (padrão): o plugin SUBSTITUI o item "Planejamento" nativo. O
- *    rótulo continua sendo o do core (`Planning::getMenuName()`, já traduzido
- *    em todos os idiomas do GLPI) — quem usa o sistema não precisa aprender um
- *    nome novo; "RefactoryTools" é o nome do plugin, não do item de menu. Só o
- *    destino muda. A entrada própria do plugin é removida para não ficarem
- *    dois itens parecidos lado a lado.
- *
- *  - DESLIGADO: o item nativo fica intacto e o RefactoryTools aparece como entrada
- *    separada. Útil para comparar as duas telas durante a adoção.
- *
- * A substituição é feita pelo hook `redefine_menus`, que o GLPI aplica sobre o
- * menu já montado (ver Html::generateMenuSession()). É o ponto de extensão
- * documentado para isso — não há necessidade de tocar em `Planning` nem de
- * desativar nada do core.
- */
+/** Entrada de menu do plugin em Assistência. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CommonGLPI;
 use Planning;
 
 class Menu extends CommonGLPI
 {
-    /**
-     * Chave do item nativo dentro de `$menu['helpdesk']['content']`.
-     * O core monta essa chave como `strtolower(Planning::class)`.
-     */
+    /** Chave do item nativo dentro de `$menu['helpdesk']['content']`. O core monta essa chave como `strtolower(Planning::class)`. */
     private const NATIVE_KEY = 'planning';
 
     public static function getTypeName($nb = 0)
     {
-        return __('Pellissari RefactoryTools', 'refactorytools');
+        return __('Pellissari Plus', 'pellissariplus');
     }
 
     public static function getMenuName()
@@ -57,15 +32,7 @@ class Menu extends CommonGLPI
         return Right::canUse();
     }
 
-    /**
-     * Chave usada como `$item` em `Html::header()`.
-     *
-     * Precisa casar com a chave do item de menu correspondente, senão o
-     * breadcrumb não destaca nada e — mais importante — o GLPI não resolve
-     * `$CFG_GLPI['javascript'][setor][item]` e a página carrega sem o
-     * FullCalendar. Como a chave muda conforme a substituição esteja ligada
-     * ou não, ela é calculada num lugar só.
-     */
+    /** Chave usada como `$item` em `Html::header()`. */
     public static function getMenuItemKey(): string
     {
         return Settings::isTrue('override_native_planning')
@@ -80,7 +47,7 @@ class Menu extends CommonGLPI
     {
         $menu = [
             'title' => self::getMenuName(),
-            'page'  => self::getRefactoryToolsPage(),
+            'page'  => self::getRefactoryPage(),
             'icon'  => self::getIcon(),
         ];
 
@@ -91,10 +58,6 @@ class Menu extends CommonGLPI
 
     /**
      * Substitui o item "Planejamento" do setor Assistência pelo do plugin.
-     *
-     * Registrado em `$PLUGIN_HOOKS['redefine_menus']`. O GLPI chama este hook
-     * em dois pontos de `Html.php` sobre o mesmo array, então a função precisa
-     * ser idempotente: aplicar duas vezes tem que dar o mesmo resultado.
      *
      * @param array<string, mixed> $menu
      * @return array<string, mixed>
@@ -107,32 +70,23 @@ class Menu extends CommonGLPI
             return $menu;
         }
 
-        // Sem o direito de usar o RefactoryTools, o usuário fica com o planejamento
-        // nativo — substituir levaria a uma tela que ele não pode abrir.
         if (!Right::canUse()) {
             return $menu;
         }
 
         if (!isset($menu['helpdesk']['content'][self::NATIVE_KEY])) {
-            // Item nativo ausente (usuário sem o direito `planning` do core).
-            // Nesse caso a entrada própria do plugin é o único acesso, então
-            // ela é mantida.
+
             return $menu;
         }
 
         $native = $menu['helpdesk']['content'][self::NATIVE_KEY];
 
-        // Mantém rótulo, ícone e atalho do core: para quem usa, o item é o
-        // mesmo "Planejamento" de sempre. Só o destino muda.
         $menu['helpdesk']['content'][self::NATIVE_KEY] = array_merge($native, [
-            'page'    => self::getRefactoryToolsPage(),
-            // As opções nativas (Eventos externos) continuam valendo — são
-            // telas do core que o plugin não substitui. As do plugin entram
-            // depois delas.
+            'page'    => self::getRefactoryPage(),
+
             'options' => array_merge($native['options'] ?? [], self::getOptions()),
         ]);
 
-        // Evita dois itens parecidos no mesmo setor.
         unset($menu['helpdesk']['content'][$own_key]);
 
         return $menu;
@@ -147,31 +101,40 @@ class Menu extends CommonGLPI
     {
         $options = [];
 
-        $options['refactorytools_agenda'] = [
-            'title' => __('Schedule', 'refactorytools'),
-            'page'  => self::getRefactoryToolsPage(),
+        $options['refactory_agenda'] = [
+            'title' => __('Schedule', 'pellissariplus'),
+            'page'  => self::getRefactoryPage(),
             'icon'  => self::getIcon(),
             'links' => [
-                'search' => self::getRefactoryToolsPage(),
+                'search' => self::getRefactoryPage(),
             ],
         ];
 
-        $options['refactorytools_share'] = [
+        $options['refactory_share'] = [
             'title' => Share::getTypeName(2),
-            'page'  => '/plugins/refactorytools/front/share.php',
+            'page'  => '/plugins/pellissariplus/front/share.php',
             'icon'  => Share::getIcon(),
             'links' => [
-                'search' => '/plugins/refactorytools/front/share.php',
+                'search' => '/plugins/pellissariplus/front/share.php',
             ],
         ];
 
         if (Right::has(Right::READ_ALL)) {
-            $options['refactorytools_config'] = [
-                'title' => __('Configuration', 'refactorytools'),
-                'page'  => '/plugins/refactorytools/front/config.form.php',
+            $options['refactory_config'] = [
+                'title' => __('Configuration', 'pellissariplus'),
+                'page'  => '/plugins/pellissariplus/front/config.form.php',
                 'icon'  => 'ti ti-settings',
                 'links' => [
-                    'search' => '/plugins/refactorytools/front/config.form.php',
+                    'search' => '/plugins/pellissariplus/front/config.form.php',
+                ],
+            ];
+            $options['refactory_completion_tpl'] = [
+                'title' => \GlpiPlugin\Pellissariplus\TaskCompletionTemplate::getTypeName(2),
+                'page'  => '/plugins/pellissariplus/front/taskcompletiontemplate.php',
+                'icon'  => \GlpiPlugin\Pellissariplus\TaskCompletionTemplate::getIcon(),
+                'links' => [
+                    'search' => '/plugins/pellissariplus/front/taskcompletiontemplate.php',
+                    'add'    => '/plugins/pellissariplus/front/taskcompletiontemplate.form.php',
                 ],
             ];
         }
@@ -179,15 +142,12 @@ class Menu extends CommonGLPI
         return $options;
     }
 
-    public static function getRefactoryToolsPage(): string
+    public static function getRefactoryPage(): string
     {
-        return '/plugins/refactorytools/front/refactorytools.php';
+        return '/plugins/pellissariplus/front/pellissariplus.php';
     }
 
-    /**
-     * Rótulo da tela. Com a substituição ligada usa o nome do core
-     * ("Planejamento"), para a tela combinar com o item de menu que a abriu.
-     */
+    /** Rótulo da tela. Com a substituição ligada usa o nome do core ("Planejamento"), para a tela combinar com o item de menu que a abriu. */
     public static function getScreenTitle(): string
     {
         return Settings::isTrue('override_native_planning')

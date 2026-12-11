@@ -1,0 +1,531 @@
+
+
+<div class="pellissariplus-page" id="pellissariplus-app"
+     data-root="{{ root_doc }}"
+     data-me="{{ me }}"
+     data-today="{{ today }}">
+
+    
+    
+    <div class="pellissariplus-topbar">
+        <div class="pellissariplus-nav">
+            <div class="btn-group">
+                <button type="button" class="btn btn-sm pellissariplus-prev" title="{{ __('Previous', 'pellissariplus') }}">
+                    <i class="ti ti-chevron-left"></i>
+                </button>
+                <button type="button" class="btn btn-sm pellissariplus-today">{{ __('Today', 'pellissariplus') }}</button>
+                <button type="button" class="btn btn-sm pellissariplus-next" title="{{ __('Next', 'pellissariplus') }}">
+                    <i class="ti ti-chevron-right"></i>
+                </button>
+            </div>
+            <span class="pellissariplus-period" data-period>&nbsp;</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            {% if creatable_kinds is not empty %}
+                <button type="button" class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal" data-bs-target="#pellissariplus-new-event">
+                    <i class="ti ti-plus"></i> {{ __('New event', 'pellissariplus') }}
+                </button>
+            {% endif %}
+            <div class="pellissariplus-modes btn-group" role="group" aria-label="{{ __('View mode', 'pellissariplus') }}">
+                <button type="button" class="btn btn-sm" data-mode="calendar">
+                    <i class="ti ti-calendar-month"></i> {{ __('Calendar', 'pellissariplus') }}
+                </button>
+                <button type="button" class="btn btn-sm" data-mode="list">
+                    <i class="ti ti-list-details"></i> {{ __('List', 'pellissariplus') }}
+                </button>
+                <button type="button" class="btn btn-sm" data-mode="kanban">
+                    <i class="ti ti-layout-kanban"></i> {{ __('Kanban', 'pellissariplus') }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    
+    
+    <div class="pellissariplus-subbar">
+        <div class="pellissariplus-subopts">
+            <div class="btn-group pellissariplus-ranges" role="group">
+                <button type="button" class="btn btn-sm" data-range="day">{{ __('Day', 'pellissariplus') }}</button>
+                <button type="button" class="btn btn-sm" data-range="week">{{ __('Week', 'pellissariplus') }}</button>
+                <button type="button" class="btn btn-sm" data-range="month">{{ __('Month', 'pellissariplus') }}</button>
+            </div>
+
+            <button type="button" class="btn btn-sm pellissariplus-team-toggle"
+                    title="{{ __('One lane per person, same period', 'pellissariplus') }}">
+                <i class="ti ti-users-group"></i> {{ __('By person', 'pellissariplus') }}
+            </button>
+
+            {% if can_pick_any %}
+                <div class="pellissariplus-picker pellissariplus-picker-inline">
+                    {{ 'User'|itemtype_dropdown({
+                        name: 'refactory_add_user',
+                        value: 0,
+                        entity: session('glpiactive_entity'),
+                        entity_sons: session('glpiactive_entity_recursive'),
+                        right: 'all',
+                        width: '14rem',
+                        placeholder: __('Open another schedule', 'pellissariplus')
+                    }) }}
+                </div>
+                {% if reads_all %}
+                    <i class="ti ti-info-circle pellissariplus-info"
+                       data-bs-toggle="tooltip" data-bs-placement="top"
+                       title="{{ __('Your profile has "See all schedules": you can open any user schedule, without depending on team, group or sharing.', 'pellissariplus') }}"></i>
+                {% endif %}
+            {% elseif can_request %}
+                <a href="{{ root_doc }}/plugins/pellissariplus/front/share.php"
+                   class="btn btn-sm btn-outline-primary"
+                   title="{{ __('Open another schedule', 'pellissariplus') }}">
+                    <i class="ti ti-lock-open"></i>
+                    {{ __('Request access to a schedule', 'pellissariplus') }}
+                </a>
+            {% endif %}
+
+            {% if can_group_manager_mode %}
+                
+                <button type="button" class="btn btn-sm" id="pellissariplus-group-manager-toggle"
+                        title="{{ __('Each group member gets a colour; event types become text tags', 'pellissariplus') }}">
+                    <i class="ti ti-users"></i> {{ __('Group manager view', 'pellissariplus') }}
+                </button>
+            {% endif %}
+
+            <div class="pellissariplus-kanban-opts" hidden>
+                <span class="pellissariplus-subbar-label">{{ __('Group by', 'pellissariplus') }}</span>
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-sm" data-group="state">{{ __('Status', 'pellissariplus') }}</button>
+                    <button type="button" class="btn btn-sm" data-group="actor">{{ __('Person', 'pellissariplus') }}</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="pellissariplus-kpis">
+            <div class="pellissariplus-kpi" data-kpi-group="all">
+                <span class="pellissariplus-kpi-value" data-kpi="planned_hours">—</span>
+                <span class="pellissariplus-kpi-label">{{ __('Planned hours', 'pellissariplus') }}</span>
+            </div>
+            <div class="pellissariplus-kpi" data-kpi-group="all">
+                <span class="pellissariplus-kpi-value" data-kpi="realised_hours">—</span>
+                <span class="pellissariplus-kpi-label">{{ __('Realised hours', 'pellissariplus') }}</span>
+            </div>
+            <div class="pellissariplus-kpi" data-kpi-group="all">
+                <span class="pellissariplus-kpi-value" data-kpi="hours">—</span>
+                <span class="pellissariplus-kpi-label">{{ __('Total hours', 'pellissariplus') }}</span>
+            </div>
+            <div class="pellissariplus-kpi" data-kpi-group="filtered" hidden>
+                <span class="pellissariplus-kpi-value" data-kpi="count">—</span>
+                <span class="pellissariplus-kpi-label">{{ __('Appointments', 'pellissariplus') }}</span>
+            </div>
+            <div class="pellissariplus-kpi" data-kpi-group="filtered" hidden>
+                <span class="pellissariplus-kpi-value" data-kpi="todo">—</span>
+                <span class="pellissariplus-kpi-label">{{ __('To do', 'pellissariplus') }}</span>
+            </div>
+            <div class="pellissariplus-kpi" data-kpi-group="filtered" hidden>
+                <span class="pellissariplus-kpi-value" data-kpi="done">—</span>
+                <span class="pellissariplus-kpi-label">{{ __('Completed', 'pellissariplus') }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="pellissariplus-body">
+
+        
+        
+        <aside class="pellissariplus-sidebar card">
+            <div class="pellissariplus-sidebar-scroll">
+
+                {% if pending_count > 0 %}
+                    <a href="{{ root_doc }}/plugins/pellissariplus/front/share.php"
+                       class="pellissariplus-pending alert alert-warning d-block mb-3 py-2 px-3">
+                        <i class="ti ti-bell"></i>
+                        {{ __('%d access request(s) awaiting your decision', 'pellissariplus')|format(pending_count) }}
+                    </a>
+                {% endif %}
+
+                {% if group_choices is not empty %}
+                    <div class="pellissariplus-section">
+                        <div class="pellissariplus-section-title">{{ __('My group', 'pellissariplus') }}</div>
+                        <select class="form-select form-select-sm" id="pellissariplus-group-select">
+                            <option value="">{{ __('Choose a group', 'pellissariplus') }}</option>
+                            {% for group_id, group_name in group_choices %}
+                                <option value="{{ group_id }}" {{ selected_group_id == group_id ? 'selected' : '' }}>
+                                    {{ group_name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+
+                {% for group in actor_groups %}
+                    <div class="pellissariplus-section">
+                        <div class="pellissariplus-section-title">{{ group.label }}</div>
+                        <ul class="pellissariplus-actors">
+                            {% for actor in group.actors %}
+                                <li class="pellissariplus-actor" data-actor="{{ actor.id }}">
+                                    <label class="pellissariplus-actor-label">
+                                        <input type="checkbox" class="form-check-input pellissariplus-actor-toggle"
+                                               value="{{ actor.id }}"
+                                               data-color="{{ actor.color }}"
+                                               data-name="{{ actor.name }}"
+                                               {{ (actor.reason == 'self' or (auto_load_team and group.reason == 'team')) ? 'checked' : '' }}>
+                                        <span class="pellissariplus-avatar" style="--pellissariplus-actor-color: {{ actor.color }}">
+                                            {% if actor.picture %}
+                                                <img src="{{ actor.picture }}" alt="">
+                                            {% else %}
+                                                {{ actor.initials }}
+                                            {% endif %}
+                                        </span>
+                                        <span class="pellissariplus-actor-name">{{ actor.name }}</span>
+                                        {% if actor.level == level_busy %}
+                                            <span class="badge bg-secondary-lt pellissariplus-actor-badge"
+                                                  title="{{ __('You only see this person busy times', 'pellissariplus') }}">
+                                                {{ __('free/busy', 'pellissariplus') }}
+                                            </span>
+                                        {% endif %}
+                                    </label>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endfor %}
+
+                <div class="pellissariplus-section">
+                    <div class="pellissariplus-section-title">
+                        {{ __('Event types', 'pellissariplus') }}
+                        
+                    </div>
+                    <ul class="pellissariplus-types" id="pellissariplus-type-list">
+                        {% for type in types %}
+                            <li>
+                                <label class="pellissariplus-type-label">
+                                    <input type="checkbox" class="form-check-input pellissariplus-type-toggle"
+                                           value="{{ type.itemtype }}" checked>
+                                    <span class="pellissariplus-avatar pellissariplus-avatar-square pellissariplus-avatar-xs pellissariplus-type-swatch"
+                                          style="--pellissariplus-actor-color: {{ type.color }}" data-type-key="{{ type.itemtype }}">
+                                        <i class="{{ type.icon }}"></i>
+                                    </span>
+                                    <span>{{ type.label }}</span>
+                                </label>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <label class="pellissariplus-type-label">
+                        <input type="checkbox" class="form-check-input" id="pellissariplus-show-done" checked>
+                        <span>{{ __('Show completed', 'pellissariplus') }}</span>
+                    </label>
+                </div>
+
+                {% if can_share or reads_all %}
+                    <div class="pellissariplus-section pellissariplus-section-footer">
+                        {% if can_share %}
+                            <a href="{{ root_doc }}/plugins/pellissariplus/front/share.php"
+                               class="btn btn-sm btn-ghost-secondary w-100">
+                                <i class="ti ti-calendar-share"></i>
+                                {{ __('Manage shares', 'pellissariplus') }}
+                            </a>
+                        {% endif %}
+                        {% if reads_all %}
+                            <a href="{{ root_doc }}/plugins/pellissariplus/front/config.form.php"
+                               class="btn btn-sm btn-ghost-secondary w-100 mt-1">
+                                <i class="ti ti-settings"></i>
+                                {{ __('Plugin configuration', 'pellissariplus') }}
+                            </a>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+        </aside>
+
+        
+        
+        <main class="pellissariplus-main card">
+            <div class="pellissariplus-loading" hidden>
+                <div class="spinner-border spinner-border-sm"></div>
+                {{ __('Loading schedule…', 'pellissariplus') }}
+            </div>
+
+            <div class="pellissariplus-pane" data-pane="calendar">
+                <div id="pellissariplus-calendar"></div>
+            </div>
+
+            <div class="pellissariplus-pane" data-pane="list" hidden>
+                <div class="pellissariplus-list"></div>
+            </div>
+
+            <div class="pellissariplus-pane" data-pane="kanban" hidden>
+                <div class="pellissariplus-kanban"></div>
+            </div>
+        </main>
+    </div>
+</div>
+
+{% if creatable_kinds is not empty %}
+    <div class="modal fade" id="pellissariplus-new-event" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post"
+                  action="{{ root_doc }}/plugins/pellissariplus/ajax/create_event.php"
+                  id="pellissariplus-new-event-form">
+                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">{{ __('New event', 'pellissariplus') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                            aria-label="{{ __('Close', 'pellissariplus') }}"></button>
+                </div>
+
+                <div class="modal-body pellissariplus-res-form">
+                    <div class="mb-3">
+                        <label class="form-label required" for="pellissariplus-event-kind">{{ __('Type', 'pellissariplus') }}</label>
+                        <select class="form-select" id="pellissariplus-event-kind" name="kind" required>
+                            {% for kind in creatable_kinds %}
+                                <option value="{{ kind.key }}">{{ kind.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label required" for="pellissariplus-event-name">{{ __('Title', 'pellissariplus') }}</label>
+                        <input type="text" class="form-control" id="pellissariplus-event-name" name="name" required>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label required" for="pellissariplus-event-begin">{{ __('Start', 'pellissariplus') }}</label>
+                            
+                            <input type="text" class="form-control" id="pellissariplus-event-begin"
+                                   name="begin" value="" required autocomplete="off">
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label required" for="pellissariplus-event-end">{{ __('End', 'pellissariplus') }}</label>
+                            <input type="text" class="form-control" id="pellissariplus-event-end"
+                                   name="end" value="" required autocomplete="off">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label required" for="pellissariplus-event-text">{{ __('Description', 'pellissariplus') }}</label>
+                        <textarea class="form-control" id="pellissariplus-event-text" name="text" rows="2" required></textarea>
+                    </div>
+
+                    <div class="mb-3" id="pellissariplus-event-visit-reservation" hidden>
+                        <label class="form-label" for="pellissariplus-event-reservation">{{ __('Linked reservation', 'pellissariplus') }}</label>
+                        <select class="form-select" id="pellissariplus-event-reservation" name="reservations_id">
+                            <option value="">{{ __('None', 'pellissariplus') }}</option>
+                            {% for choice in my_reservation_choices %}
+                                <option value="{{ choice.id }}">{{ choice.label }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-hint">{{ __('Or create a new reservation for this commitment:', 'pellissariplus') }}</div>
+
+                        <div class="row g-2 mt-1">
+                            <div class="col-12 col-sm-6">
+                                <select class="form-select" id="pellissariplus-event-new-res-type">
+                                    <option value="">{{ __('Choose an asset type', 'pellissariplus') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <select class="form-select" id="pellissariplus-event-new-res-item" name="new_reservation_item_id">
+                                    <option value="">{{ __('Fill in the dates above first', 'pellissariplus') }}</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 pellissariplus-event-meeting-guests pellissariplus-picker" hidden id="pellissariplus-event-guests-mandatory-wrap">
+                        <label class="form-label" for="pellissariplus-event-guests-mandatory">{{ __('Required attendees', 'pellissariplus') }}</label>
+                        
+                        {{ 'User'|itemtype_dropdown({
+                            name: 'guests_mandatory[]',
+                            id: 'pellissariplus-event-guests-mandatory',
+                            value: [],
+                            multiple: true,
+                            entity: session('glpiactive_entity'),
+                            entity_sons: session('glpiactive_entity_recursive'),
+                            width: '100%'
+                        }) }}
+                    </div>
+                    <div class="mb-3 pellissariplus-event-meeting-guests pellissariplus-picker" hidden id="pellissariplus-event-guests-optional-wrap">
+                        <label class="form-label" for="pellissariplus-event-guests-optional">{{ __('Optional attendees', 'pellissariplus') }}</label>
+                        {{ 'User'|itemtype_dropdown({
+                            name: 'guests_optional[]',
+                            id: 'pellissariplus-event-guests-optional',
+                            value: [],
+                            multiple: true,
+                            entity: session('glpiactive_entity'),
+                            entity_sons: session('glpiactive_entity_recursive'),
+                            width: '100%'
+                        }) }}
+                    </div>
+
+                    <div class="mb-3" id="pellissariplus-event-rrule-wrap">
+                        <label class="form-label">{{ __('Repeat', 'pellissariplus') }}</label>
+                        <div id="pellissariplus-event-rrule">
+                            {{ call('PlanningExternalEvent::showRepetitionForm', ['', {rand: random()}])|raw }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ghost-secondary" data-bs-dismiss="modal">
+                        {{ __('Cancel', 'pellissariplus') }}
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti ti-calendar-plus"></i>{{ __('Create', 'pellissariplus') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        $(function () {
+            var $kindSelect = $('#pellissariplus-event-kind');
+            var $rrule = $('#pellissariplus-event-rrule-wrap');
+            var $visitReservation = $('#pellissariplus-event-visit-reservation');
+            var $meetingGuests = $('.pellissariplus-event-meeting-guests');
+
+            if ($.fn.flatpickr) {
+                $('#pellissariplus-event-begin, #pellissariplus-event-end').flatpickr({
+                    enableTime: true,
+                    time_24hr: true,
+                    // `dateFormat` é o valor de verdade, que vai no POST
+                    // (o que o servidor espera, sem conversão). `altInput` +
+                    // `altFormat` mostram DD-MM-AAAA HH:MM pra pessoa, sem
+                    // mudar o que é enviado.
+                    dateFormat: 'Y-m-d H:i:s',
+                    altInput: true,
+                    altFormat: 'd-m-Y H:i',
+                    allowInput: true
+                });
+            }
+
+            var LINKABLE_WITH_RESERVATION = {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::LINKABLE_WITH_RESERVATION')|json_encode|raw }};
+            var SHAREABLE_KINDS = {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::SHAREABLE')|json_encode|raw }};
+
+            function toggleRrule() {
+                // "Lembrete" é a única opção sem coluna de recorrência no
+                // banco — some com o bloco nesse caso, em vez de deixá-lo
+                // visível prometendo algo que o envio ignoraria.
+                $rrule.prop('hidden', $kindSelect.val() === {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::REMINDER')|json_encode|raw }});
+
+                // "Reserva vinculada" só faz sentido para Visita/Viagem.
+                $visitReservation.prop('hidden', LINKABLE_WITH_RESERVATION.indexOf($kindSelect.val()) === -1);
+
+                // Convidados fazem sentido para Reunião/Viagem/Visita.
+                $meetingGuests.prop('hidden', SHAREABLE_KINDS.indexOf($kindSelect.val()) === -1);
+            }
+
+            $kindSelect.on('change', toggleRrule);
+            toggleRrule();
+
+            // Criar reserva nova junto com a Visita/Viagem: mesmo par
+            // Tipo de ativo + Item reservável do modal de "Nova reserva",
+            // consultando o mesmo endpoint de disponibilidade — ver
+            // `refreshResAvailability()` em templates/reservations.html.twig
+            // para o comentário completo sobre o formato de data.
+            var $newResType = $('#pellissariplus-event-new-res-type');
+            var $newResItem = $('#pellissariplus-event-new-res-item');
+            var newResAvailableItems = [];
+
+            function setNewResOptions($select, options, placeholder) {
+                $select.empty().append($('<option></option>').val('').text(placeholder));
+                options.forEach(function (opt) {
+                    $select.append($('<option></option>').val(opt.value).text(opt.text));
+                });
+            }
+
+            function refreshNewResAvailability() {
+                var begin = $('#pellissariplus-event-begin').val();
+                var end = $('#pellissariplus-event-end').val();
+
+                if (!begin || !end || begin >= end) {
+                    return;
+                }
+
+                $.getJSON({{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_availability.php')|json_encode|raw }}, {
+                    begin: begin,
+                    end: end
+                }).done(function (data) {
+                    newResAvailableItems = data.items || [];
+
+                    var typeOpts = (data.types || []).map(function (t) {
+                        return { value: t.itemtype, text: t.label + ' (' + t.count + ')' };
+                    });
+                    setNewResOptions($newResType, typeOpts, {{ __('Choose an asset type', 'pellissariplus')|json_encode|raw }});
+                    applyNewResTypeFilter();
+                });
+            }
+
+            function applyNewResTypeFilter() {
+                var type = $newResType.val();
+                var opts = newResAvailableItems
+                    .filter(function (it) { return !type || it.itemtype === type; })
+                    .map(function (it) { return { value: it.id, text: it.type_name + ' — ' + it.name }; });
+                setNewResOptions($newResItem, opts, {{ __('Choose an item', 'pellissariplus')|json_encode|raw }});
+            }
+
+            $('#pellissariplus-event-begin, #pellissariplus-event-end').on('change', refreshNewResAvailability);
+            $newResType.on('change', applyNewResTypeFilter);
+        });
+    </script>
+{% endif %}
+
+<script>
+    $(function () {
+        GlpiRefactory.init({
+            root_doc: {{ root_doc|json_encode|raw }},
+            events_url: {{ (root_doc ~ '/plugins/pellissariplus/ajax/events.php')|json_encode|raw }},
+            me: {{ me }},
+            default_mode: {{ default_mode|json_encode|raw }},
+            kanban_state_order: {{ kanban_state_order|json_encode|raw }},
+            group_id: {{ selected_group_id|default(0)|json_encode|raw }},
+            labels: {
+                busy: {{ __('Busy', 'pellissariplus')|json_encode|raw }},
+                no_actor: {{ __('Select at least one schedule in the sidebar.', 'pellissariplus')|json_encode|raw }},
+                no_event: {{ __('No events in this period.', 'pellissariplus')|json_encode|raw }},
+                person: {{ __('Person', 'pellissariplus')|json_encode|raw }},
+                allday: {{ __('All day', 'pellissariplus')|json_encode|raw }},
+                state_info: {{ __('Information', 'pellissariplus')|json_encode|raw }},
+                state_todo: {{ __('To do', 'pellissariplus')|json_encode|raw }},
+                state_done: {{ __('Done', 'pellissariplus')|json_encode|raw }},
+                col_when: {{ __('When', 'pellissariplus')|json_encode|raw }},
+                col_who: {{ __('Person', 'pellissariplus')|json_encode|raw }},
+                col_type: {{ __('Type', 'pellissariplus')|json_encode|raw }},
+                col_subject: {{ __('Event', 'pellissariplus')|json_encode|raw }},
+                col_state: {{ __('Status', 'pellissariplus')|json_encode|raw }},
+                saved: {{ __('Schedule updated.', 'pellissariplus')|json_encode|raw }},
+                save_denied: {{ __('You are not allowed to move this event.', 'pellissariplus')|json_encode|raw }},
+                save_failed: {{ __('Could not save the new time.', 'pellissariplus')|json_encode|raw }},
+                manager_note: {{ __('Manager note', 'pellissariplus')|json_encode|raw }},
+                own_note: {{ __('Note', 'pellissariplus')|json_encode|raw }},
+                note_by: {{ __('By', 'pellissariplus')|json_encode|raw }},
+                ticket_duration: {{ __('Total time on this ticket', 'pellissariplus')|json_encode|raw }},
+                linked_reservation: {{ __('Linked reservation', 'pellissariplus')|json_encode|raw }},
+                guests: {{ __('Attendees', 'pellissariplus')|json_encode|raw }},
+                mandatory: {{ __('Required', 'pellissariplus')|json_encode|raw }},
+                optional: {{ __('Optional', 'pellissariplus')|json_encode|raw }},
+                declined_by: {{ __('Declined by', 'pellissariplus')|json_encode|raw }},
+                conflict_for: {{ __('Has another commitment at this time', 'pellissariplus')|json_encode|raw }},
+                accept: {{ __('Accept', 'pellissariplus')|json_encode|raw }},
+                decline: {{ __("Can't attend", 'pellissariplus')|json_encode|raw }},
+                response_saved: {{ __('Response saved.', 'pellissariplus')|json_encode|raw }},
+                response_failed: {{ __('Could not save your response.', 'pellissariplus')|json_encode|raw }},
+                add_note: {{ __('Add a note', 'pellissariplus')|json_encode|raw }},
+                edit_note: {{ __('Edit note', 'pellissariplus')|json_encode|raw }},
+                note_saved: {{ __('Note saved.', 'pellissariplus')|json_encode|raw }},
+                save: {{ __('Save', 'pellissariplus')|json_encode|raw }},
+                cancel: {{ __('Cancel', 'pellissariplus')|json_encode|raw }},
+                edit_item: {{ __('Edit', 'pellissariplus')|json_encode|raw }},
+                cancel_item: {{ __('Cancel appointment', 'pellissariplus')|json_encode|raw }},
+                confirm_cancel_item: {{ __('Cancel this appointment? This cannot be undone.', 'pellissariplus')|json_encode|raw }},
+                item_cancelled: {{ __('Appointment cancelled.', 'pellissariplus')|json_encode|raw }},
+                cancel_item_failed: {{ __('Could not cancel this appointment.', 'pellissariplus')|json_encode|raw }},
+                cancel_occurrence: {{ __('Cancel this day', 'pellissariplus')|json_encode|raw }},
+                cancel_series: {{ __('Cancel entire series', 'pellissariplus')|json_encode|raw }},
+                confirm_cancel_occurrence: {{ __('Cancel just this day? The rest of the series stays. This cannot be undone.', 'pellissariplus')|json_encode|raw }},
+                occurrence_cancelled: {{ __('That day was cancelled.', 'pellissariplus')|json_encode|raw }}
+            }
+        });
+    });
+</script>

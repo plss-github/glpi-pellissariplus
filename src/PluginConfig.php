@@ -1,16 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Aba de features do plugin em Configurar > Configuração geral.
- *
- * Registrada com `['addtabon' => Config::class]` em setup.php.
- * O formulário faz POST para front/plugin_config.form.php, que salva
- * e redireciona de volta para a aba.
- */
+/** Aba de features do plugin em Configurar > Configuração geral. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CommonGLPI;
 use Config;
@@ -21,7 +13,7 @@ class PluginConfig extends CommonGLPI
 {
     public static function getTypeName($nb = 0)
     {
-        return 'Pellissari RefactoryTools';
+        return 'Pellissari Plus';
     }
 
     public static function getIcon()
@@ -43,7 +35,10 @@ class PluginConfig extends CommonGLPI
             return false;
         }
 
-        TemplateRenderer::getInstance()->display('@refactorytools/plugin_config.html.twig', [
+        global $CFG_GLPI;
+
+        TemplateRenderer::getInstance()->display('@pellissariplus/plugin_config.html.twig', [
+            'root_doc' => $CFG_GLPI['root_doc'] ?? '',
             'settings' => Settings::getAll(),
             'features' => self::getFeatureCards(),
             'csrf'     => Session::getNewCSRFToken(),
@@ -60,20 +55,23 @@ class PluginConfig extends CommonGLPI
         return [
             'feature_planning' => [
                 'icon'        => 'ti ti-calendar-week',
-                'title'       => __('Planning module', 'refactorytools'),
-                'description' => __('Replaces the native Planning with the RefactoryTools calendar, list and Kanban view.', 'refactorytools'),
+                'title'       => __('Planning module', 'pellissariplus'),
+                'description' => __('Replaces the native Planning with the Pellissari Plus calendar, list and Kanban view.', 'pellissariplus'),
             ],
             'feature_reservations' => [
                 'icon'        => 'ti ti-bookmark',
-                'title'       => __('Reservations module', 'refactorytools'),
-                'description' => __('Replaces the native Reservations view with an interactive calendar.', 'refactorytools'),
+                'title'       => __('Reservations module', 'pellissariplus'),
+                'description' => __('Replaces the native Reservations view with an interactive calendar.', 'pellissariplus'),
+            ],
+            'kb_approval_enabled' => [
+                'icon'        => 'ti ti-book',
+                'title'       => __('Knowledge base approval', 'pellissariplus'),
+                'description' => __('Lets each knowledge base have approvers (on its "Approval" tab): changes by non-approvers are held for review before becoming the new version.', 'pellissariplus'),
             ],
         ];
     }
 
-    /**
-     * URL de retorno para a aba após salvar.
-     */
+    /** URL de retorno para a aba após salvar. */
     public static function getReturnUrl(): string
     {
         return Config::getFormURL() . '?forcetab=' . urlencode(self::class . '$1');

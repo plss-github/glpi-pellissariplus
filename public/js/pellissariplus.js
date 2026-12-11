@@ -1,7 +1,7 @@
 /* global FullCalendar, CFG_GLPI, $ */
 
 /**
- * RefactoryTools — comportamento da agenda.
+ * Pellissari Plus — comportamento da agenda.
  *
  * Usa o FullCalendar que o GLPI 11 já embarca, que é a versão 4 (API com
  * `header`, `eventRender`, `plugins` como strings e `minTime`/`maxTime`).
@@ -20,7 +20,7 @@
  * por isso não faz nada na carga: só define o objeto. Tudo começa em init(),
  * chamado pelo template da tela.
  */
-var GlpiRefactoryTools = {
+var GlpiRefactory = {
 
     calendar: null,
     config: {},
@@ -74,7 +74,7 @@ var GlpiRefactoryTools = {
     serverResources: null,
 
     init: function (config) {
-        var root = document.getElementById('refactorytools-app');
+        var root = document.getElementById('pellissariplus-app');
         if (!root || typeof FullCalendar === 'undefined') {
             return;
         }
@@ -132,7 +132,7 @@ var GlpiRefactoryTools = {
         // aparelho só (sem lista expandida) continuam com a própria caixa
         // como único controle — não há o que combinar com nada.
         self.actors = {};
-        $('.refactorytools-actor-toggle').each(function () {
+        $('.pellissariplus-actor-toggle').each(function () {
             var $actor = $(this);
             var value = $actor.val();
 
@@ -140,7 +140,7 @@ var GlpiRefactoryTools = {
                 return;
             }
 
-            var $items = $actor.closest('.refactorytools-actor').find('.refactorytools-item-toggle');
+            var $items = $actor.closest('.pellissariplus-actor').find('.pellissariplus-item-toggle');
             var include = $items.length
                 ? $items.filter(':checked').length > 0
                 : $actor.is(':checked');
@@ -156,9 +156,9 @@ var GlpiRefactoryTools = {
 
         // Só caixas com `value` próprio entram como filtro de tipo. As caixas
         // booleanas da barra lateral ("somente as minhas", "mostrar
-        // encerradas") viajam por `data-refactorytools-flag` e não devem virar
+        // encerradas") viajam por `data-pellissariplus-flag` e não devem virar
         // itemtype — sem esta checagem elas entravam na lista como "on".
-        self.types = $('.refactorytools-type-toggle:checked').map(function () {
+        self.types = $('.pellissariplus-type-toggle:checked').map(function () {
             var value = $(this).attr('value');
 
             return value ? value : null;
@@ -170,7 +170,7 @@ var GlpiRefactoryTools = {
         // cliente (ver `filterHiddenReservationItems()`), sem mudar o que é
         // pedido ao servidor.
         self.hiddenReservationItems = {};
-        $('.refactorytools-item-toggle').not(':checked').each(function () {
+        $('.pellissariplus-item-toggle').not(':checked').each(function () {
             self.hiddenReservationItems[$(this).val()] = true;
         });
     },
@@ -228,7 +228,7 @@ var GlpiRefactoryTools = {
             });
         }
 
-        $('.refactorytools-actor-toggle:checked').each(function () {
+        $('.pellissariplus-actor-toggle:checked').each(function () {
             var resource = {
                 id: self.resourcePrefix() + $(this).val(),
                 title: $(this).data('name'),
@@ -259,7 +259,7 @@ var GlpiRefactoryTools = {
 
     render: function () {
         var self = this;
-        var el = document.getElementById('refactorytools-calendar');
+        var el = document.getElementById('pellissariplus-calendar');
         if (!el) {
             return;
         }
@@ -392,10 +392,10 @@ var GlpiRefactoryTools = {
 
         self.calendar.render();
         self.syncPeriodLabel();
-        self.markActive('.refactorytools-ranges', 'range', self.range);
-        self.markActive('.refactorytools-modes', 'mode', self.mode);
-        self.markActive('.refactorytools-kanban-opts', 'group', self.kanbanGroup);
-        $('.refactorytools-team-toggle').toggleClass('active', self.byActor);
+        self.markActive('.pellissariplus-ranges', 'range', self.range);
+        self.markActive('.pellissariplus-modes', 'mode', self.mode);
+        self.markActive('.pellissariplus-kanban-opts', 'group', self.kanbanGroup);
+        $('.pellissariplus-team-toggle').toggleClass('active', self.byActor);
     },
 
     /**
@@ -455,9 +455,9 @@ var GlpiRefactoryTools = {
             // Esta marca resolve: com ela, a lista acima é a palavra final,
             // mesmo vazia.
             types_defined: 1,
-            include_done: $('#refactorytools-show-done').is(':checked') ? 1 : 0,
+            include_done: $('#pellissariplus-show-done').is(':checked') ? 1 : 0,
             // Precisa ser o mesmo grupo com que a barra lateral foi
-            // desenhada no servidor (ver `View::showRefactoryTools()`), para
+            // desenhada no servidor (ver `View::showRefactory()`), para
             // os colegas de grupo marcados aqui não caírem fora da
             // autorização em `ajax/events.php`.
             group_id: self.config.group_id || 0
@@ -465,8 +465,8 @@ var GlpiRefactoryTools = {
         payload[self.config.actor_param || 'users_ids'] = ids;
 
         // Filtros extras da tela, lidos de caixas marcadas na barra lateral.
-        $('[data-refactorytools-flag]').each(function () {
-            payload[$(this).data('refactorytools-flag')] = $(this).is(':checked') ? 1 : 0;
+        $('[data-pellissariplus-flag]').each(function () {
+            payload[$(this).data('pellissariplus-flag')] = $(this).is(':checked') ? 1 : 0;
         });
 
         $.ajax({
@@ -525,14 +525,14 @@ var GlpiRefactoryTools = {
         var self = this;
         var $modal, $begin, $end;
 
-        if ($('#refactorytools-new-event').length) {
-            $modal = $('#refactorytools-new-event');
-            $begin = $('#refactorytools-event-begin');
-            $end   = $('#refactorytools-event-end');
-        } else if ($('#refactorytools-new-reservation').length) {
-            $modal = $('#refactorytools-new-reservation');
-            $begin = $('#refactorytools-res-begin');
-            $end   = $('#refactorytools-res-end');
+        if ($('#pellissariplus-new-event').length) {
+            $modal = $('#pellissariplus-new-event');
+            $begin = $('#pellissariplus-event-begin');
+            $end   = $('#pellissariplus-event-end');
+        } else if ($('#pellissariplus-new-reservation').length) {
+            $modal = $('#pellissariplus-new-reservation');
+            $begin = $('#pellissariplus-res-begin');
+            $end   = $('#pellissariplus-res-end');
         } else {
             return;
         }
@@ -721,11 +721,11 @@ var GlpiRefactoryTools = {
         }
 
         if (props.level === 'busy') {
-            $el.addClass('refactorytools-event-busy');
+            $el.addClass('pellissariplus-event-busy');
         }
         // Planning::DONE === 2 no core.
         if (props.state === 2) {
-            $el.addClass('refactorytools-event-done');
+            $el.addClass('pellissariplus-event-done');
         }
 
         var view = info.view.type;
@@ -737,8 +737,8 @@ var GlpiRefactoryTools = {
         // encontra ao passar pela linha do tempo.
         if (is_other_person) {
             $el.find('.fc-content, .fc-title').first().before(
-                $('<span class="refactorytools-event-avatar"></span>')
-                    .css('--refactorytools-actor-color', props.actorColor || '')
+                $('<span class="pellissariplus-event-avatar"></span>')
+                    .css('--pellissariplus-actor-color', props.actorColor || '')
                     .text(this.actorInitials(props))
                     .attr('title', props.actorName || '')
             );
@@ -754,14 +754,14 @@ var GlpiRefactoryTools = {
             }
             if (meta.length) {
                 $el.find('.fc-title').after(
-                    $('<span class="refactorytools-event-meta"></span>').text(meta.join(' · '))
+                    $('<span class="pellissariplus-event-meta"></span>').text(meta.join(' · '))
                 );
             }
         }
 
         if (group_manager && props.typeLabel) {
             $el.find('.fc-title').after(
-                $('<span class="refactorytools-type-tag"></span>').text(props.typeLabel)
+                $('<span class="pellissariplus-type-tag"></span>').text(props.typeLabel)
             );
         }
 
@@ -850,8 +850,8 @@ var GlpiRefactoryTools = {
 
     renderPopover: function (anchorEl, event, props) {
         var self = this;
-        var $pop = $('<div class="refactorytools-popover"></div>');
-        $('<div class="refactorytools-popover-title"></div>').text(event.title).appendTo($pop);
+        var $pop = $('<div class="pellissariplus-popover"></div>');
+        $('<div class="pellissariplus-popover-title"></div>').text(event.title).appendTo($pop);
 
         var meta = [];
         if (props.actorName) {
@@ -864,17 +864,17 @@ var GlpiRefactoryTools = {
             meta.push(props.stateLabel);
         }
         if (meta.length) {
-            $('<div class="refactorytools-popover-meta"></div>').text(meta.join(' · ')).appendTo($pop);
+            $('<div class="pellissariplus-popover-meta"></div>').text(meta.join(' · ')).appendTo($pop);
         }
 
         if (props.content) {
-            $('<div class="refactorytools-popover-content"></div>').html(props.content).appendTo($pop);
+            $('<div class="pellissariplus-popover-content"></div>').html(props.content).appendTo($pop);
         }
 
         // Duração total já registrada no CHAMADO (soma de todas as tarefas,
         // não só desta) — só existe em eventos de tipo Chamado.
         if (props.ticketDuration) {
-            $('<div class="refactorytools-popover-meta"></div>')
+            $('<div class="pellissariplus-popover-meta"></div>')
                 .html('<i class="ti ti-clock-hour-4"></i> ')
                 .append($('<span></span>').text((self.label('ticket_duration') || 'Total time') + ': ' + props.ticketDuration))
                 .appendTo($pop);
@@ -882,7 +882,7 @@ var GlpiRefactoryTools = {
 
         // Reserva vinculada a uma Visita (ver `VisitLink`).
         if (props.visitReservation) {
-            $('<div class="refactorytools-popover-meta"></div>')
+            $('<div class="pellissariplus-popover-meta"></div>')
                 .html('<i class="ti ti-calendar-time"></i> ')
                 .append($('<span></span>').text((self.label('linked_reservation') || 'Linked reservation') + ': ' + props.visitReservation))
                 .appendTo($pop);
@@ -896,14 +896,14 @@ var GlpiRefactoryTools = {
         // a indisponibilidade" sem precisar de um segundo popover.
         var guests = props.guests || [];
         if (guests.length) {
-            var $guests = $('<div class="refactorytools-popover-guests"></div>');
-            $('<div class="refactorytools-popover-note-label"></div>')
+            var $guests = $('<div class="pellissariplus-popover-guests"></div>');
+            $('<div class="pellissariplus-popover-note-label"></div>')
                 .text(self.label('guests') || 'Attendees')
                 .appendTo($guests);
 
-            var $list = $('<div class="refactorytools-popover-guest-list"></div>');
+            var $list = $('<div class="pellissariplus-popover-guest-list"></div>');
             guests.forEach(function (guest) {
-                var $avatar = $('<span class="refactorytools-avatar refactorytools-avatar-sm refactorytools-popover-guest"></span>')
+                var $avatar = $('<span class="pellissariplus-avatar pellissariplus-avatar-sm pellissariplus-popover-guest"></span>')
                     .text(self.actorInitials({ actorName: guest.name }));
 
                 var badge_title = guest.mandatory
@@ -911,10 +911,10 @@ var GlpiRefactoryTools = {
                     : (self.label('optional') || 'Optional');
 
                 if (guest.status === 'declined') {
-                    $avatar.addClass('refactorytools-guest-declined');
+                    $avatar.addClass('pellissariplus-guest-declined');
                     badge_title = (self.label('declined_by') || 'Declined by') + ' ' + guest.name;
                 } else if (guest.conflict) {
-                    $avatar.addClass('refactorytools-guest-conflict');
+                    $avatar.addClass('pellissariplus-guest-conflict');
                     badge_title = (self.label('conflict_for') || 'Has another commitment at this time') + ': ' + guest.name;
                 } else {
                     badge_title += ' — ' + guest.name;
@@ -927,7 +927,7 @@ var GlpiRefactoryTools = {
             $guests.appendTo($pop);
 
             if (props.canRespond) {
-                var $respond = $('<div class="refactorytools-popover-actions"></div>');
+                var $respond = $('<div class="pellissariplus-popover-actions"></div>');
                 $('<button type="button" class="btn btn-sm btn-success"></button>')
                     .html('<i class="ti ti-check"></i> ' + (self.label('accept') || 'Accept'))
                     .on('click', function (e) {
@@ -958,16 +958,16 @@ var GlpiRefactoryTools = {
         var is_own_event = String(props.users_id) === String(self.config.me);
         var notes = props.notes || [];
         if (notes.length) {
-            var $notes = $('<div class="refactorytools-popover-notes"></div>');
+            var $notes = $('<div class="pellissariplus-popover-notes"></div>');
             notes.forEach(function (note) {
-                var $note = $('<div class="refactorytools-popover-note"></div>');
-                var $label = $('<div class="refactorytools-popover-note-label"></div>')
+                var $note = $('<div class="pellissariplus-popover-note"></div>');
+                var $label = $('<div class="pellissariplus-popover-note-label"></div>')
                     .html('<i class="ti ti-message-2"></i> ' + (is_own_event
                         ? (self.label('own_note') || 'Note')
                         : (self.label('manager_note') || 'Manager note')));
 
                 if (props.canManageNote) {
-                    $('<button type="button" class="btn btn-icon btn-sm btn-ghost-secondary refactorytools-popover-note-edit-one" title="' + (self.label('edit_note') || 'Edit note') + '"><i class="ti ti-pencil"></i></button>')
+                    $('<button type="button" class="btn btn-icon btn-sm btn-ghost-secondary pellissariplus-popover-note-edit-one" title="' + (self.label('edit_note') || 'Edit note') + '"><i class="ti ti-pencil"></i></button>')
                         .on('click', function (e) {
                             e.stopPropagation();
                             self.showNoteEditor($pop, event, props, note);
@@ -976,7 +976,7 @@ var GlpiRefactoryTools = {
                 }
 
                 $label.appendTo($note);
-                $('<div class="refactorytools-popover-note-text"></div>').text(note.note).appendTo($note);
+                $('<div class="pellissariplus-popover-note-text"></div>').text(note.note).appendTo($note);
                 // O autor aparece sempre que o servidor manda um, mesmo no
                 // próprio compromisso: uma nota "minha" pode ter sido escrita
                 // por um gestor que tem `canManageNote` sobre mim, e sem o
@@ -984,7 +984,7 @@ var GlpiRefactoryTools = {
                 // posição.
                 if (note.author) {
                     var author_prefix = self.label('note_by') || 'By';
-                    $('<div class="refactorytools-popover-note-author"></div>').text(author_prefix + ' ' + note.author).appendTo($note);
+                    $('<div class="pellissariplus-popover-note-author"></div>').text(author_prefix + ' ' + note.author).appendTo($note);
                 }
                 $note.appendTo($notes);
             });
@@ -992,7 +992,7 @@ var GlpiRefactoryTools = {
         }
 
         if (props.canManageNote) {
-            $('<button type="button" class="btn btn-sm btn-ghost-secondary refactorytools-popover-note-edit"></button>')
+            $('<button type="button" class="btn btn-sm btn-ghost-secondary pellissariplus-popover-note-edit"></button>')
                 .html('<i class="ti ti-note"></i> ' + (self.label('add_note') || 'Add a note'))
                 .on('click', function (e) {
                     e.stopPropagation();
@@ -1010,7 +1010,7 @@ var GlpiRefactoryTools = {
         // para desligar o arrastar, não a edição/cancelamento).
         if (props.itemtype && self.CANCELABLE_ITEMTYPES.indexOf(props.itemtype) !== -1
             && (event.editable || props.mine || props.canManage)) {
-            var $actions = $('<div class="refactorytools-popover-actions"></div>');
+            var $actions = $('<div class="pellissariplus-popover-actions"></div>');
 
             if (props.url) {
                 $('<a class="btn btn-sm btn-ghost-secondary"></a>')
@@ -1095,14 +1095,14 @@ var GlpiRefactoryTools = {
         var self = this;
         self.notePinned = true;
 
-        $pop.find('.refactorytools-popover-notes, .refactorytools-popover-note-edit').remove();
+        $pop.find('.pellissariplus-popover-notes, .pellissariplus-popover-note-edit').remove();
 
-        var $form = $('<div class="refactorytools-popover-note-form"></div>');
+        var $form = $('<div class="pellissariplus-popover-note-form"></div>');
         var $textarea = $('<textarea class="form-control form-control-sm" rows="3"></textarea>')
             .val((note && note.note) || '')
             .appendTo($form);
 
-        var $actions = $('<div class="refactorytools-popover-note-actions"></div>');
+        var $actions = $('<div class="pellissariplus-popover-note-actions"></div>');
         var $save = $('<button type="button" class="btn btn-sm btn-primary"></button>')
             .text(self.label('save') || 'Save')
             .appendTo($actions);
@@ -1120,7 +1120,7 @@ var GlpiRefactoryTools = {
 
         $save.on('click', function () {
             $.post(
-                (self.config.root_doc || '') + '/plugins/refactorytools/ajax/save_event_note.php',
+                (self.config.root_doc || '') + '/plugins/pellissariplus/ajax/save_event_note.php',
                 {
                     itemtype: props.itemtype,
                     items_id: props.items_id,
@@ -1129,7 +1129,7 @@ var GlpiRefactoryTools = {
                     note: $textarea.val()
                 }
             ).done(function (response) {
-                if (response && response.ok) {
+                if (response && response.success) {
                     self.notify('info', self.label('note_saved') || self.label('saved') || '');
                     if (self.calendar) {
                         self.calendar.refetchEvents();
@@ -1152,7 +1152,7 @@ var GlpiRefactoryTools = {
     bindPopoverDismiss: function () {
         var self = this;
         $(document).on('mousedown', function (e) {
-            if (self.notePinned && !$(e.target).closest('.refactorytools-popover').length) {
+            if (self.notePinned && !$(e.target).closest('.pellissariplus-popover').length) {
                 self.hidePopover();
             }
         });
@@ -1161,7 +1161,7 @@ var GlpiRefactoryTools = {
     hidePopover: function () {
         this.cancelPopoverHide();
         this.notePinned = false;
-        $('.refactorytools-popover').remove();
+        $('.pellissariplus-popover').remove();
     },
 
     /**
@@ -1198,10 +1198,10 @@ var GlpiRefactoryTools = {
         }
 
         $.post(
-            (self.config.root_doc || '') + '/plugins/refactorytools/ajax/cancel_item.php',
+            (self.config.root_doc || '') + '/plugins/pellissariplus/ajax/cancel_item.php',
             data
         ).done(function (response) {
-            if (response && response.ok) {
+            if (response && response.success) {
                 self.notify('info', isOccurrence
                     ? (self.label('occurrence_cancelled') || self.label('item_cancelled') || '')
                     : (self.label('item_cancelled') || ''));
@@ -1225,10 +1225,10 @@ var GlpiRefactoryTools = {
         var self = this;
 
         $.post(
-            (self.config.root_doc || '') + '/plugins/refactorytools/ajax/respond_meeting.php',
+            (self.config.root_doc || '') + '/plugins/pellissariplus/ajax/respond_meeting.php',
             { items_id: items_id, status: status }
         ).done(function (response) {
-            if (response && response.ok) {
+            if (response && response.success) {
                 self.notify('info', self.label('response_saved') || '');
                 self.hidePopover();
                 if (self.calendar) {
@@ -1249,16 +1249,16 @@ var GlpiRefactoryTools = {
     applyMode: function () {
         var self = this;
 
-        $('.refactorytools-pane').each(function () {
+        $('.pellissariplus-pane').each(function () {
             $(this).prop('hidden', $(this).data('pane') !== self.mode);
         });
 
-        self.markActive('.refactorytools-modes', 'mode', self.mode);
+        self.markActive('.pellissariplus-modes', 'mode', self.mode);
 
         // "Por pessoa" só existe no calendário: Lista e Kanban já identificam
         // a pessoa em cada linha ou card.
-        $('.refactorytools-team-toggle').prop('hidden', self.mode !== 'calendar');
-        $('.refactorytools-kanban-opts').prop('hidden', self.mode !== 'kanban');
+        $('.pellissariplus-team-toggle').prop('hidden', self.mode !== 'calendar');
+        $('.pellissariplus-kanban-opts').prop('hidden', self.mode !== 'kanban');
 
         if (self.mode === 'calendar' && self.calendar) {
             // O calendário foi renderizado dentro de um painel escondido, e
@@ -1308,7 +1308,7 @@ var GlpiRefactoryTools = {
 
     renderList: function () {
         var self = this;
-        var $box = $('.refactorytools-list').empty();
+        var $box = $('.pellissariplus-list').empty();
         var events = self.getLoadedEvents();
 
         if (!events.length) {
@@ -1326,18 +1326,18 @@ var GlpiRefactoryTools = {
             if (day !== current_day) {
                 current_day = day;
 
-                var $group = $('<div class="refactorytools-list-day"></div>');
-                $('<div class="refactorytools-list-daytitle"></div>')
+                var $group = $('<div class="pellissariplus-list-day"></div>');
+                $('<div class="pellissariplus-list-daytitle"></div>')
                     .text(self.formatDayLabel(ev.start))
                     .appendTo($group);
 
-                var $table = $('<table class="table table-sm refactorytools-list-table"></table>');
+                var $table = $('<table class="table table-sm pellissariplus-list-table"></table>');
                 $('<thead><tr>' +
-                    '<th class="refactorytools-list-when"></th>' +
-                    '<th class="refactorytools-list-who"></th>' +
-                    '<th class="refactorytools-list-type"></th>' +
+                    '<th class="pellissariplus-list-when"></th>' +
+                    '<th class="pellissariplus-list-who"></th>' +
+                    '<th class="pellissariplus-list-type"></th>' +
                     '<th></th>' +
-                    '<th class="refactorytools-list-state"></th>' +
+                    '<th class="pellissariplus-list-state"></th>' +
                   '</tr></thead>').appendTo($table);
                 $table.find('th').eq(0).text(labels.col_when || '');
                 $table.find('th').eq(1).text(labels.col_who || '');
@@ -1356,7 +1356,7 @@ var GlpiRefactoryTools = {
 
     buildListRow: function (ev) {
         var props = ev.extendedProps || {};
-        var $tr = $('<tr class="refactorytools-list-row"></tr>');
+        var $tr = $('<tr class="pellissariplus-list-row"></tr>');
 
         // Colometria: a linha inteira ganha um tom claro da cor do tipo (ou
         // da pessoa, no modo gerente de grupo) — mesmo tratamento do cartão
@@ -1367,7 +1367,7 @@ var GlpiRefactoryTools = {
             $tr.css('background-color', this.tint(row_color, 0.08));
         }
 
-        var $when = $('<td class="refactorytools-list-when"></td>').text(this.formatTimeRange(ev));
+        var $when = $('<td class="pellissariplus-list-when"></td>').text(this.formatTimeRange(ev));
         // Borda na primeira célula, não na linha: `<tr>` não renderiza
         // `border-left` com a tabela em `border-collapse: collapse` (o
         // Bootstrap usa isso em `.table`), a célula sim.
@@ -1376,20 +1376,20 @@ var GlpiRefactoryTools = {
         }
         $when.appendTo($tr);
 
-        var $who = $('<td class="refactorytools-list-who"></td>');
-        $('<span class="refactorytools-avatar refactorytools-avatar-sm"></span>')
-            .css('--refactorytools-actor-color', props.actorColor || '')
+        var $who = $('<td class="pellissariplus-list-who"></td>');
+        $('<span class="pellissariplus-avatar pellissariplus-avatar-sm"></span>')
+            .css('--pellissariplus-actor-color', props.actorColor || '')
             .text(this.actorInitials(props))
             .appendTo($who);
         $('<span></span>').text(props.actorName || '').appendTo($who);
         $who.appendTo($tr);
 
-        var $type = $('<td class="refactorytools-list-type"></td>');
+        var $type = $('<td class="pellissariplus-list-type"></td>');
         if (props.typeLabel) {
             if (this.groupManagerMode && props.level !== 'busy') {
-                $('<span class="refactorytools-type-tag"></span>').text(props.typeLabel).appendTo($type);
+                $('<span class="pellissariplus-type-tag"></span>').text(props.typeLabel).appendTo($type);
             } else {
-                $('<span class="refactorytools-type-dot"></span>')
+                $('<span class="pellissariplus-type-dot"></span>')
                     .css('background', props.typeColor || '')
                     .appendTo($type);
                 $('<span></span>').text(props.typeLabel).appendTo($type);
@@ -1406,7 +1406,7 @@ var GlpiRefactoryTools = {
         $('<span></span>').text(ev.title).appendTo($subject);
         $subject.appendTo($tr);
 
-        var $state = $('<td class="refactorytools-list-state"></td>');
+        var $state = $('<td class="pellissariplus-list-state"></td>');
         if (props.stateLabel) {
             $('<span class="badge"></span>')
                 .addClass(this.stateBadgeClass(props.state))
@@ -1426,7 +1426,7 @@ var GlpiRefactoryTools = {
 
     renderKanban: function () {
         var self = this;
-        var $box = $('.refactorytools-kanban').empty();
+        var $box = $('.pellissariplus-kanban').empty();
         var events = self.getLoadedEvents();
 
         var columns = self.kanbanGroup === 'actor'
@@ -1460,29 +1460,29 @@ var GlpiRefactoryTools = {
 
         keys.forEach(function (key) {
             var col = columns[key];
-            var $col = $('<div class="refactorytools-kanban-col"></div>');
+            var $col = $('<div class="pellissariplus-kanban-col"></div>');
             if (draggable) {
                 // O número puro (sem o prefixo 's' usado só para preservar a
                 // ordem das chaves do objeto — ver comentário acima).
                 $col.attr('data-state', key.slice(1));
             }
 
-            var $head = $('<div class="refactorytools-kanban-head"></div>');
+            var $head = $('<div class="pellissariplus-kanban-head"></div>');
             if (draggable) {
                 // Cabeçalho arrastável para reordenar as PRÓPRIAS colunas —
                 // gesto diferente de arrastar um cartão (ver
                 // `bindKanbanDragDrop()`, que distingue os dois pelo formato
                 // do payload solto).
-                $head.attr('draggable', 'true').addClass('refactorytools-kanban-head-draggable');
+                $head.attr('draggable', 'true').addClass('pellissariplus-kanban-head-draggable');
             }
-            $('<span class="refactorytools-kanban-dot"></span>').css('background', col.color).appendTo($head);
-            $('<span class="refactorytools-kanban-title"></span>').text(col.title).appendTo($head);
-            $('<span class="refactorytools-kanban-count"></span>').text(col.events.length).appendTo($head);
+            $('<span class="pellissariplus-kanban-dot"></span>').css('background', col.color).appendTo($head);
+            $('<span class="pellissariplus-kanban-title"></span>').text(col.title).appendTo($head);
+            $('<span class="pellissariplus-kanban-count"></span>').text(col.events.length).appendTo($head);
             $head.appendTo($col);
 
-            var $body = $('<div class="refactorytools-kanban-body"></div>');
+            var $body = $('<div class="pellissariplus-kanban-body"></div>');
             if (!col.events.length) {
-                $('<div class="refactorytools-kanban-empty"></div>').appendTo($body);
+                $('<div class="pellissariplus-kanban-empty"></div>').appendTo($body);
             }
             col.events.forEach(function (ev) {
                 $body.append(self.buildKanbanCard(ev, draggable));
@@ -1509,9 +1509,9 @@ var GlpiRefactoryTools = {
      */
     bindKanbanDragDrop: function () {
         var self = this;
-        var $kanban = $('.refactorytools-kanban');
+        var $kanban = $('.pellissariplus-kanban');
 
-        $kanban.find('.refactorytools-kanban-card[draggable="true"]').on('dragstart', function (e) {
+        $kanban.find('.pellissariplus-kanban-card[draggable="true"]').on('dragstart', function (e) {
             var $card = $(this);
             $card.addClass('is-dragging');
             e.originalEvent.dataTransfer.effectAllowed = 'move';
@@ -1528,16 +1528,16 @@ var GlpiRefactoryTools = {
         // lugar de `itemtype`/`items_id` é o que distingue este arrasto do
         // de um cartão no handler de 'drop' abaixo, que os dois
         // compartilham.
-        $kanban.find('.refactorytools-kanban-head-draggable').on('dragstart', function (e) {
-            var state = $(this).closest('.refactorytools-kanban-col').data('state');
-            $(this).closest('.refactorytools-kanban-col').addClass('is-dragging');
+        $kanban.find('.pellissariplus-kanban-head-draggable').on('dragstart', function (e) {
+            var state = $(this).closest('.pellissariplus-kanban-col').data('state');
+            $(this).closest('.pellissariplus-kanban-col').addClass('is-dragging');
             e.originalEvent.dataTransfer.effectAllowed = 'move';
             e.originalEvent.dataTransfer.setData('text/plain', JSON.stringify({ reorderState: state }));
         }).on('dragend', function () {
-            $(this).closest('.refactorytools-kanban-col').removeClass('is-dragging');
+            $(this).closest('.pellissariplus-kanban-col').removeClass('is-dragging');
         });
 
-        $kanban.find('.refactorytools-kanban-col').on('dragover', function (e) {
+        $kanban.find('.pellissariplus-kanban-col').on('dragover', function (e) {
             e.preventDefault();
             e.originalEvent.dataTransfer.dropEffect = 'move';
             $(this).addClass('is-drop-target');
@@ -1568,12 +1568,12 @@ var GlpiRefactoryTools = {
 
             var newState = parseInt($col.data('state'), 10);
 
-            $.post(self.config.update_state_url || (self.config.root_doc + '/plugins/refactorytools/ajax/update_event_state.php'), {
+            $.post(self.config.update_state_url || (self.config.root_doc + '/plugins/pellissariplus/ajax/update_event_state.php'), {
                 itemtype: raw.itemtype,
                 items_id: raw.items_id,
                 state: newState
             }).done(function (response) {
-                if (response && response.ok) {
+                if (response && response.success) {
                     self.notify('info', self.label('saved'));
                     if (self.calendar) {
                         self.calendar.refetchEvents();
@@ -1611,7 +1611,7 @@ var GlpiRefactoryTools = {
         this.kanbanStateOrder = order;
         this.renderKanban();
 
-        $.post((this.config.root_doc || '') + '/plugins/refactorytools/ajax/save_kanban_order.php', { states: order });
+        $.post((this.config.root_doc || '') + '/plugins/pellissariplus/ajax/save_kanban_order.php', { states: order });
     },
 
     /**
@@ -1659,7 +1659,7 @@ var GlpiRefactoryTools = {
     buildActorColumns: function () {
         var columns = {};
 
-        $('.refactorytools-actor-toggle:checked').each(function () {
+        $('.pellissariplus-actor-toggle:checked').each(function () {
             columns['u' + $(this).val()] = {
                 title: $(this).data('name'),
                 color: $(this).data('color'),
@@ -1674,7 +1674,7 @@ var GlpiRefactoryTools = {
         var props = ev.extendedProps || {};
         var group_manager = this.groupManagerMode && props.level !== 'busy';
         var card_color = (group_manager ? props.actorColor : props.typeColor) || '';
-        var $card = $('<div class="refactorytools-kanban-card"></div>')
+        var $card = $('<div class="pellissariplus-kanban-card"></div>')
             .css('border-left-color', card_color || 'transparent');
 
         // Colometria: se o tipo é vermelho, o cartão precisa PARECER
@@ -1686,7 +1686,7 @@ var GlpiRefactoryTools = {
         }
 
         if (props.level === 'busy') {
-            $card.addClass('refactorytools-event-busy');
+            $card.addClass('pellissariplus-event-busy');
         }
 
         // Só é arrastável se: o Kanban está agrupado por situação, o item
@@ -1705,11 +1705,11 @@ var GlpiRefactoryTools = {
                 .data('items-id', props.items_id);
         }
 
-        $('<div class="refactorytools-kanban-when"></div>')
+        $('<div class="pellissariplus-kanban-when"></div>')
             .text(this.formatDayLabel(ev.start) + ' · ' + this.formatTimeRange(ev))
             .appendTo($card);
 
-        var $title = $('<div class="refactorytools-kanban-cardtitle"></div>');
+        var $title = $('<div class="pellissariplus-kanban-cardtitle"></div>');
         if (props.url) {
             $('<a></a>').attr('href', props.url).text(ev.title).appendTo($title);
         } else {
@@ -1721,14 +1721,14 @@ var GlpiRefactoryTools = {
         // avatar obrigava a passar o mouse (ou decorar as iniciais) para saber
         // de quem era o compromisso — justamente a pergunta que um Kanban de
         // equipe precisa responder de relance.
-        var $foot = $('<div class="refactorytools-kanban-foot"></div>');
-        $('<span class="refactorytools-avatar refactorytools-avatar-sm"></span>')
-            .css('--refactorytools-actor-color', props.actorColor || '')
+        var $foot = $('<div class="pellissariplus-kanban-foot"></div>');
+        $('<span class="pellissariplus-avatar pellissariplus-avatar-sm"></span>')
+            .css('--pellissariplus-actor-color', props.actorColor || '')
             .text(this.actorInitials(props))
             .appendTo($foot);
-        $('<span class="refactorytools-kanban-actor"></span>').text(props.actorName || '').appendTo($foot);
+        $('<span class="pellissariplus-kanban-actor"></span>').text(props.actorName || '').appendTo($foot);
         if (props.typeLabel) {
-            $('<span class="refactorytools-kanban-type' + (group_manager ? ' refactorytools-type-tag' : '') + '"></span>')
+            $('<span class="pellissariplus-kanban-type' + (group_manager ? ' pellissariplus-type-tag' : '') + '"></span>')
                 .text(props.typeLabel).appendTo($foot);
         }
         $foot.appendTo($card);
@@ -1820,7 +1820,7 @@ var GlpiRefactoryTools = {
             ? (this.config.labels && this.config.labels.no_actor)
             : (this.config.labels && this.config.labels.no_event);
 
-        return $('<div class="refactorytools-empty"><i class="ti ti-calendar-off"></i><span></span></div>')
+        return $('<div class="pellissariplus-empty"><i class="ti ti-calendar-off"></i><span></span></div>')
             .find('span').text(msg || '').end();
     },
 
@@ -1895,7 +1895,7 @@ var GlpiRefactoryTools = {
         // padrão — grupo, compartilhamentos e gerência de grupo são opt-in),
         // então exigir isso faria o modo "horas" quase nunca aparecer, nem
         // na abertura da tela.
-        var $types = $('.refactorytools-type-toggle');
+        var $types = $('.pellissariplus-type-toggle');
 
         if ($types.length === 0) {
             return true;
@@ -1905,7 +1905,7 @@ var GlpiRefactoryTools = {
     },
 
     setLoading: function (on) {
-        $('.refactorytools-loading').prop('hidden', !on);
+        $('.pellissariplus-loading').prop('hidden', !on);
     },
 
     syncPeriodLabel: function () {
@@ -1926,14 +1926,14 @@ var GlpiRefactoryTools = {
     bindSidebar: function () {
         var self = this;
 
-        $(document).on('change', '.refactorytools-actor-toggle', function () {
+        $(document).on('change', '.pellissariplus-actor-toggle', function () {
             // A caixa do TIPO é "marcar/desmarcar todos os aparelhos dele"
             // (ver `readSidebar()`) — sem cascatear pros filhos, marcar
             // "Carros" de volta não reabilitava nada se os aparelhos
             // individuais tivessem ficado desmarcados: o tipo entrava na
             // busca só quando sobrava algum FILHO marcado, e nenhum sobrava.
-            $(this).closest('.refactorytools-actor')
-                .find('.refactorytools-item-toggle')
+            $(this).closest('.pellissariplus-actor')
+                .find('.pellissariplus-item-toggle')
                 .prop('checked', $(this).is(':checked'));
 
             self.readSidebar();
@@ -1945,7 +1945,7 @@ var GlpiRefactoryTools = {
             }
         });
 
-        $(document).on('change', '.refactorytools-type-toggle, #refactorytools-show-done', function () {
+        $(document).on('change', '.pellissariplus-type-toggle, #pellissariplus-show-done', function () {
             self.readSidebar();
             if (self.calendar) {
                 self.calendar.refetchEvents();
@@ -1954,7 +1954,7 @@ var GlpiRefactoryTools = {
 
         // Aparelho individual desmarcado/marcado dentro da lista expandida
         // de um tipo (ver `filterHiddenReservationItems()`).
-        $(document).on('change', '.refactorytools-item-toggle', function () {
+        $(document).on('change', '.pellissariplus-item-toggle', function () {
             self.readSidebar();
             if (self.calendar) {
                 self.calendar.refetchResources();
@@ -1965,10 +1965,10 @@ var GlpiRefactoryTools = {
         // Expandir/recolher a lista de aparelhos de um tipo. Não mexe nas
         // caixas — só mostra/esconde a lista; marcar/desmarcar tipo e
         // aparelho continuam independentes.
-        $(document).on('click', '.refactorytools-actor-expand', function () {
+        $(document).on('click', '.pellissariplus-actor-expand', function () {
             var $btn = $(this);
             $btn.toggleClass('is-open');
-            $btn.closest('.refactorytools-actor').find('.refactorytools-actor-items').prop(
+            $btn.closest('.pellissariplus-actor').find('.pellissariplus-actor-items').prop(
                 'hidden',
                 !$btn.hasClass('is-open')
             );
@@ -1979,10 +1979,10 @@ var GlpiRefactoryTools = {
         var self = this;
 
         // Trocar de grupo muda QUEM aparece na barra lateral (calculado no
-        // servidor, ver `View::showRefactoryTools()`), então recarrega a
+        // servidor, ver `View::showRefactory()`), então recarrega a
         // página com o grupo escolhido na URL em vez de tentar re-renderizar
         // a barra lateral só em JS.
-        $(document).on('change', '#refactorytools-group-select', function () {
+        $(document).on('change', '#pellissariplus-group-select', function () {
             var group_id = $(this).val();
             var url = new URL(window.location.href);
             if (group_id) {
@@ -1993,20 +1993,20 @@ var GlpiRefactoryTools = {
             window.location.href = url.toString();
         });
 
-        $(document).on('click', '.refactorytools-modes [data-mode]', function () {
+        $(document).on('click', '.pellissariplus-modes [data-mode]', function () {
             self.mode = $(this).data('mode');
             self.applyMode();
         });
 
-        $(document).on('click', '.refactorytools-ranges [data-range]', function () {
+        $(document).on('click', '.pellissariplus-ranges [data-range]', function () {
             self.range = $(this).data('range');
-            self.markActive('.refactorytools-ranges', 'range', self.range);
+            self.markActive('.pellissariplus-ranges', 'range', self.range);
             self.applyCalendarView();
         });
 
         // "Por pessoa" é um alternador do calendário, não um período: mantém a
         // semana/mês escolhidos e troca só a forma de empilhar.
-        $(document).on('click', '.refactorytools-team-toggle', function () {
+        $(document).on('click', '.pellissariplus-team-toggle', function () {
             self.byActor = !self.byActor;
             $(this).toggleClass('active', self.byActor);
             self.applyCalendarView();
@@ -2015,7 +2015,7 @@ var GlpiRefactoryTools = {
         // Alterna a apresentação (cor por pessoa + tag de tipo) sem refazer
         // a busca: os campos de que precisa (actorColor, typeLabel) já vêm em
         // todo evento, então basta redesenhar o que já está carregado.
-        $(document).on('click', '#refactorytools-group-manager-toggle', function () {
+        $(document).on('click', '#pellissariplus-group-manager-toggle', function () {
             self.groupManagerMode = !self.groupManagerMode;
             $(this).toggleClass('active', self.groupManagerMode);
             if (self.calendar) {
@@ -2024,19 +2024,19 @@ var GlpiRefactoryTools = {
             self.renderPanes();
         });
 
-        $(document).on('click', '.refactorytools-kanban-opts [data-group]', function () {
+        $(document).on('click', '.pellissariplus-kanban-opts [data-group]', function () {
             self.kanbanGroup = $(this).data('group');
-            self.markActive('.refactorytools-kanban-opts', 'group', self.kanbanGroup);
+            self.markActive('.pellissariplus-kanban-opts', 'group', self.kanbanGroup);
             self.renderKanban();
         });
 
-        $(document).on('click', '.refactorytools-prev', function () {
+        $(document).on('click', '.pellissariplus-prev', function () {
             if (self.calendar) { self.calendar.prev(); }
         });
-        $(document).on('click', '.refactorytools-next', function () {
+        $(document).on('click', '.pellissariplus-next', function () {
             if (self.calendar) { self.calendar.next(); }
         });
-        $(document).on('click', '.refactorytools-today', function () {
+        $(document).on('click', '.pellissariplus-today', function () {
             if (self.calendar) { self.calendar.today(); }
         });
     },
@@ -2049,9 +2049,9 @@ var GlpiRefactoryTools = {
     bindUserPicker: function () {
         var self = this;
 
-        $(document).on('change', 'select[name="refactorytools_add_user"]', function () {
+        $(document).on('change', 'select[name="refactory_add_user"]', function () {
             var id = parseInt($(this).val(), 10);
-            if (!id || $('.refactorytools-actor-toggle[value="' + id + '"]').length) {
+            if (!id || $('.pellissariplus-actor-toggle[value="' + id + '"]').length) {
                 return;
             }
 
@@ -2059,24 +2059,24 @@ var GlpiRefactoryTools = {
             var color = self.pickColor(id);
 
             var $li = $(
-                '<li class="refactorytools-actor">' +
-                    '<label class="refactorytools-actor-label">' +
-                        '<input type="checkbox" class="form-check-input refactorytools-actor-toggle" checked>' +
-                        '<span class="refactorytools-avatar"></span>' +
-                        '<span class="refactorytools-actor-name"></span>' +
+                '<li class="pellissariplus-actor">' +
+                    '<label class="pellissariplus-actor-label">' +
+                        '<input type="checkbox" class="form-check-input pellissariplus-actor-toggle" checked>' +
+                        '<span class="pellissariplus-avatar"></span>' +
+                        '<span class="pellissariplus-actor-name"></span>' +
                     '</label>' +
                 '</li>'
             );
 
-            $li.find('.refactorytools-actor-toggle').val(id).attr('data-name', name).attr('data-color', color)
+            $li.find('.pellissariplus-actor-toggle').val(id).attr('data-name', name).attr('data-color', color)
                 .data('name', name).data('color', color);
-            $li.find('.refactorytools-avatar').css('--refactorytools-actor-color', color).text(self.initials(name));
-            $li.find('.refactorytools-actor-name').text(name);
+            $li.find('.pellissariplus-avatar').css('--pellissariplus-actor-color', color).text(self.initials(name));
+            $li.find('.pellissariplus-actor-name').text(name);
 
-            var $section = $('.refactorytools-picker').closest('.refactorytools-section');
-            var $list = $section.find('.refactorytools-actors');
+            var $section = $('.pellissariplus-picker').closest('.pellissariplus-section');
+            var $list = $section.find('.pellissariplus-actors');
             if (!$list.length) {
-                $list = $('<ul class="refactorytools-actors mb-2"></ul>').insertBefore($section.find('.refactorytools-picker'));
+                $list = $('<ul class="pellissariplus-actors mb-2"></ul>').insertBefore($section.find('.pellissariplus-picker'));
             }
             $list.append($li);
 
@@ -2177,7 +2177,7 @@ var GlpiRefactoryTools = {
 };
 
 /* =========================================================================
- * RefactoryTools — TaskActions
+ * Pellissari Plus — TaskActions
  *
  * Os botões de ação (badge de estado + botão Concluir) são injetados
  * server-side pelo hook POST_SHOW_ITEM (TaskManager::postShowItem).
@@ -2187,7 +2187,7 @@ var GlpiRefactoryTools = {
 var RtTaskActions = (function () {
 
     var AJAX_URL = (window.CFG_GLPI && CFG_GLPI.root_doc ? CFG_GLPI.root_doc : '')
-        + '/plugins/refactorytools/ajax/task_actions.php';
+        + '/plugins/pellissariplus/ajax/task_actions.php';
 
     // -----------------------------------------------------------------
     // Reposicionamento da barra de ações para o header do card.
@@ -2196,9 +2196,135 @@ var RtTaskActions = (function () {
     // Flag _rtBarMoved só é setada após sucesso — permite retry automático.
     // -----------------------------------------------------------------
 
-    function rtGetCsrf() {
+    // Lê o CSRF token: prefere o token injetado no card (data-rt-csrf),
+    // com fallback para o input de form ou a meta tag do GLPI na página.
+    function rtGetCsrf(fromElement) {
+        if (fromElement) {
+            var bar = fromElement.closest('.rt-task-actions');
+            if (bar && bar.dataset.rtCsrf) { return bar.dataset.rtCsrf; }
+        }
         var el = document.querySelector('input[name="_glpi_csrf_token"]');
-        return el ? el.value : '';
+        if (el && el.value) { return el.value; }
+        var meta = document.querySelector('meta[property="glpi:csrf_token"]');
+        return meta ? meta.getAttribute('content') : '';
+    }
+
+    // Em uma tarefa CONCLUÍDA, ao abrir o formulário de edição nativo do GLPI,
+    // TRAVA todos os campos EXCETO a descrição (content): só o texto da tarefa
+    // pode ser corrigido; categoria, tempo, datas, responsável etc. ficam
+    // bloqueados. O save continua validado no servidor (canUpdateItem).
+    // `scope` é o .timeline-item da tarefa.
+    function rtLockTaskFormExceptDescription(scope) {
+        if (!scope) { return; }
+        var form = scope.querySelector('.itiltask');
+        if (!form) { return; }
+        var fields = form.querySelectorAll('input, select, textarea');
+        Array.prototype.forEach.call(fields, function (el) {
+            // Preserva campos ocultos de controle (itemtype, FK, CSRF, etc.)
+            if (el.type === 'hidden') { return; }
+
+            // A descrição (content) permanece editável. O editor rico (tinymce)
+            // vive em divs à parte; o campo de apoio é textarea[name=content].
+            var isContent = el.name === 'content'
+                || (el.id && el.id.indexOf('content') !== -1);
+            if (isContent) {
+                el.removeAttribute('disabled');
+                el.removeAttribute('readonly');
+                el.disabled = false;
+                el.readOnly = false;
+                return;
+            }
+
+            // Demais campos: bloqueados. (NÃO desabilitamos o input de arquivo
+            // aqui a partir de A fazer/Informação — ver rtHardenTaskForm; este
+            // bloqueio total só roda em tarefa CONCLUÍDA.)
+            el.setAttribute('disabled', 'disabled');
+            el.disabled = true;
+            if (window.jQuery && jQuery(el).data('select2')) {
+                jQuery(el).prop('disabled', true).trigger('change.select2');
+            }
+        });
+    }
+
+    // "Endurece" o formulário de edição de QUALQUER tarefa (todos os estados):
+    //  - esconde os controles nativos "Planejar tarefa" (plan/unplan + área de
+    //    planejamento) e "Excluir permanentemente" (purge);
+    //  - esconde o campo nativo "Privado" (is_private): essa ação foi movida
+    //    para um ícone na barra, ao lado do lápis.
+    // NÃO desabilita nenhum campo — então o envio de arquivos continua liberado
+    // em tarefas A fazer / Informação.
+    function rtHardenTaskForm(scope) {
+        if (!scope) { return; }
+        var form = scope.querySelector('.itiltask');
+        if (!form) { return; }
+
+        var nativeHide = form.querySelectorAll(
+            'button[name="purge"], button[name="unplan"],'
+            + ' button[id^="plan"], [id^="viewplan"],'
+            + ' [id^="pending-reasons-control"]'
+        );
+        Array.prototype.forEach.call(nativeHide, function (el) {
+            el.classList.add('rt-force-hidden');
+        });
+
+        // Campo "Privado": esconde a LINHA inteira do form (label + switch). O
+        // wrapper nativo é .form-field com data-testid="form-field-is_private".
+        var privRow = form.querySelector('[data-testid="form-field-is_private"]');
+        if (!privRow) {
+            var priv = form.querySelector('[name="is_private"], [data-testid="private-switch"]');
+            if (priv) { privRow = priv.closest('.form-field'); }
+        }
+        if (privRow) { privRow.classList.add('rt-force-hidden'); }
+    }
+
+    // No clique em editar: SEMPRE endurece o form (esconde planejar/excluir/
+    // privado, em qualquer estado); e, SÓ em tarefa CONCLUÍDA (state=2), trava
+    // todos os campos exceto a descrição.
+    function rtMaybeLockForEdit(item) {
+        if (!item) { return; }
+        var bar = item.querySelector('.rt-task-actions');
+        if (!bar) { return; }
+        var isDone = bar.getAttribute('data-rt-state') === '2';
+
+        var apply = function () {
+            rtHardenTaskForm(item);
+            if (isDone) { rtLockTaskFormExceptDescription(item); }
+        };
+
+        // O formulário nativo de edição é carregado por AJAX, então o instante
+        // em que `.itiltask` aparece varia conforme a carga do ambiente.
+        // IMPORTANTE: o observer NÃO pode reagir às próprias mutações de apply()
+        // (esconder/desabilitar campos muda o DOM) — isso causava loop infinito e
+        // travava a página. Por isso, assim que o form aparece, desconectamos o
+        // observer e aplicamos por timers (cobrindo a carga progressiva de campos),
+        // sem voltar a observar.
+        var obs = null;
+        var started = false;
+        var start = function () {
+            if (started) { return; }
+            if (!item.querySelector('.itiltask')) { return; }
+            started = true;
+            if (obs) { obs.disconnect(); obs = null; }
+            [0, 250, 700, 1500].forEach(function (ms) { setTimeout(apply, ms); });
+        };
+
+        if (typeof MutationObserver === 'function') {
+            obs = new MutationObserver(start);
+            obs.observe(item, { childList: true, subtree: true });
+            setTimeout(function () { if (obs) { obs.disconnect(); obs = null; } }, 6000);
+        }
+        [0, 150, 400, 900, 1600].forEach(function (ms) { setTimeout(start, ms); });
+    }
+
+    // Atualiza o token no card E no input global após cada resposta AJAX.
+    function rtUpdateCsrf(token, fromElement) {
+        if (!token) { return; }
+        if (fromElement) {
+            var bar = fromElement.closest('.rt-task-actions');
+            if (bar) { bar.dataset.rtCsrf = token; }
+        }
+        var el = document.querySelector('input[name="_glpi_csrf_token"]');
+        if (el) { el.value = token; }
     }
 
     function rtMoveBar(item, attempt) {
@@ -2221,6 +2347,9 @@ var RtTaskActions = (function () {
             // Tenta novamente com backoff até 10x (1,5 s total).
             if (attempt < 10) {
                 setTimeout(function () { rtMoveBar(item, attempt + 1); }, 150);
+            } else {
+                // Esgotou: revela a barra no lugar (o CSS a mantém oculta até aqui).
+                bar.classList.add('rt-task-actions--fallback');
             }
             return;
         }
@@ -2345,13 +2474,30 @@ var RtTaskActions = (function () {
         var target = e.target;
         if (!target || !target.closest) { return; }
 
+        // Edição pelo lápis NATIVO do GLPI numa tarefa: deixa o core abrir o
+        // formulário e, em seguida, reabilita os campos (cobre tarefas
+        // concluídas). Não intercepta — apenas agenda o unlock.
+        var nativeEdit = target.closest('.edit-timeline-item');
+        if (nativeEdit) {
+            var nativeItem = nativeEdit.closest('.timeline-item');
+            if (nativeItem && nativeItem.querySelector('.rt-task-actions')) {
+                rtMaybeLockForEdit(nativeItem);
+            }
+            // segue para os demais handlers
+        }
+
         // Botão lápis → aciona link de edição nativo do GLPI
         var editBtn = target.closest('.rt-task-edit-btn');
         if (editBtn) {
             var item = editBtn.closest('.timeline-item');
             if (item) {
                 var editLink = item.querySelector('.edit-timeline-item');
-                if (editLink) { editLink.click(); }
+                if (editLink) {
+                    editLink.click();
+                    // O formulário nativo é carregado via AJAX; aplica o bloqueio
+                    // (exceto descrição) em tarefas concluídas assim que aparece.
+                    rtMaybeLockForEdit(item);
+                }
             }
             return;
         }
@@ -2362,61 +2508,115 @@ var RtTaskActions = (function () {
             var itemtype = reopenBtn.getAttribute('data-itemtype');
             var itemsId  = reopenBtn.getAttribute('data-items-id');
 
-            fetch(AJAX_URL, {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body:    new URLSearchParams({
-                    action:           'reopen',
-                    itemtype:         itemtype,
-                    items_id:         itemsId,
-                    _glpi_csrf_token: rtGetCsrf(),
-                }).toString(),
+            $.ajax({
+                url:      AJAX_URL,
+                method:   'POST',
+                dataType: 'json',
+                data:     { action: 'reopen', itemtype: itemtype, items_id: itemsId },
             })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
+            .done(function (data) {
+                rtUpdateCsrf(data.csrf_token, reopenBtn);
                 if (!data.success) {
                     alert(data.message || 'Could not reopen task.');
                     return;
                 }
-                var card = document.querySelector(
-                    '.timeline-item[data-itemtype="' + itemtype + '"][data-items-id="' + itemsId + '"]'
-                );
-                if (!card) { return; }
-
-                // Atualiza badge
-                var badge = card.querySelector('.rt-task-badge');
-                if (badge) {
-                    badge.className   = 'badge ' + (data.state_class || 'bg-warning-lt text-warning') + ' rt-task-badge';
-                    badge.textContent = data.state_label || '';
-                }
-
-                // Substitui botão Reabrir por botão Concluir
-                var rb = card.querySelector('.rt-task-reopen-btn');
-                if (rb) {
-                    // B2: lê flags de obrigatoriedade gravadas server-side na barra
-                    var bar  = card.querySelector('.rt-task-actions');
-                    var rn   = bar ? (bar.getAttribute('data-rt-req-note')       || '0') : '0';
-                    var ra   = bar ? (bar.getAttribute('data-rt-req-attachment') || '0') : '0';
-                    var rt   = bar ? (bar.getAttribute('data-rt-req-time')       || '0') : '0';
-                    var concBtn = document.createElement('button');
-                    concBtn.type      = 'button';
-                    concBtn.className = 'btn btn-sm btn-success rt-task-complete-btn';
-                    var itypeSafe = JSON.stringify(itemtype);
-                    concBtn.setAttribute('onclick',
-                        'RtTaskActions.openModal(' + itypeSafe + ', ' + itemsId + ', ' + rn + ', ' + ra + ', ' + rt + ')'
-                    );
-                    // S2: evitar XSS — ícone via createElement, label via textContent
-                    var concIcon = document.createElement('i');
-                    concIcon.className = 'ti ti-circle-check me-1';
-                    concBtn.appendChild(concIcon);
-                    concBtn.appendChild(document.createTextNode(data.conclude_label || 'Concluir'));
-                    rb.parentNode.replaceChild(concBtn, rb);
-                }
+                // Reabrir muda o estado da tarefa (Concluída → A fazer) e pode
+                // reabrir/reajustar o chamado pai. Recarrega para refletir estado,
+                // botões e status do chamado de forma confiável nas duas versões.
+                window.location.reload();
             })
-            .catch(function (err) {
+            .fail(function (xhr) {
                 alert('Network error. Please try again.');
-                console.error('[RefactoryTools] reopen error:', err);
+                console.error('[Pellissari Plus] reopen error:', xhr && xhr.status);
             });
+            return;
+        }
+
+        // Botão Privado → alterna is_private via POST toggle_private (in-place)
+        var privBtn = target.closest('.rt-task-private-btn');
+        if (privBtn) {
+            var pItemtype = privBtn.getAttribute('data-itemtype');
+            var pItemsId  = privBtn.getAttribute('data-items-id');
+            privBtn.disabled = true;
+
+            $.ajax({
+                url:      AJAX_URL,
+                method:   'POST',
+                dataType: 'json',
+                data:     { action: 'toggle_private', itemtype: pItemtype, items_id: pItemsId },
+            })
+            .done(function (data) {
+                rtUpdateCsrf(data.csrf_token, privBtn);
+                if (!data.success) {
+                    alert(data.message || 'Could not update the task.');
+                    return;
+                }
+                var isPriv = parseInt(data.is_private, 10) === 1;
+                privBtn.setAttribute('data-private', isPriv ? '1' : '0');
+                privBtn.setAttribute('aria-pressed', isPriv ? 'true' : 'false');
+                privBtn.classList.toggle('text-yellow', isPriv);
+                var ic = privBtn.querySelector('i');
+                if (ic) { ic.className = 'ti ' + (isPriv ? 'ti-eye-off' : 'ti-eye'); }
+            })
+            .fail(function (xhr) {
+                alert('Network error. Please try again.');
+                console.error('[Pellissari Plus] toggle_private error:', xhr && xhr.status);
+            })
+            .always(function () {
+                privBtn.disabled = false;
+            });
+            return;
+        }
+
+        // Botão Pendência → abre popover para escolher o motivo de pendência
+        var pendingBtn = target.closest('.rt-task-pending-btn');
+        if (pendingBtn) {
+            rtOpenPendingPopover(
+                pendingBtn,
+                pendingBtn.getAttribute('data-itemtype'),
+                pendingBtn.getAttribute('data-items-id')
+            );
+            return;
+        }
+
+        // Botão Retomar → remove a pendência (POST unpend) e atualiza a barra in-place
+        var resumeBtn = target.closest('.rt-task-resume-btn');
+        if (resumeBtn) {
+            var rItemtype = resumeBtn.getAttribute('data-itemtype');
+            var rItemsId  = resumeBtn.getAttribute('data-items-id');
+
+            $.ajax({
+                url:      AJAX_URL,
+                method:   'POST',
+                dataType: 'json',
+                data:     { action: 'unpend', itemtype: rItemtype, items_id: rItemsId },
+            })
+            .done(function (data) {
+                rtUpdateCsrf(data.csrf_token, resumeBtn);
+                if (!data.success) {
+                    alert(data.message || 'Could not resume task.');
+                    return;
+                }
+                // Retomar remove a pendência e devolve o chamado ao status anterior
+                // (ex.: Pendente → Em atendimento), calculado pelo GLPI fora do card.
+                // Recarrega para refletir o status do chamado e reexibir Concluir.
+                window.location.reload();
+            })
+            .fail(function (xhr) {
+                console.error('[Pellissari Plus] unpend error:', xhr && xhr.status);
+                alert('Error: HTTP ' + (xhr && xhr.status));
+            });
+            return;
+        }
+
+        // Botão calendário → abre popover de planejamento
+        var planBtn = target.closest('.rt-task-plan-btn');
+        if (planBtn) {
+            var itemtype = planBtn.getAttribute('data-itemtype');
+            var itemsId  = planBtn.getAttribute('data-items-id');
+            var begin    = planBtn.getAttribute('data-begin') || '';
+            var end      = planBtn.getAttribute('data-end')   || '';
+            rtOpenPlanPopover(planBtn, itemtype, itemsId, begin, end);
             return;
         }
 
@@ -2429,31 +2629,24 @@ var RtTaskActions = (function () {
             var confirmMsg = delBtn.getAttribute('data-confirm') || 'Delete this task?';
             if (!confirm(confirmMsg)) { return; }
 
-            fetch(AJAX_URL, {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body:    new URLSearchParams({
-                    action:              'delete',
-                    itemtype:            itemtype,
-                    items_id:            itemsId,
-                    _glpi_csrf_token:    rtGetCsrf(),
-                }).toString(),
+            $.ajax({
+                url:      AJAX_URL,
+                method:   'POST',
+                dataType: 'json',
+                data:     { action: 'delete', itemtype: itemtype, items_id: itemsId },
             })
-            .then(function (r) {
-                if (!r.ok) { throw new Error('HTTP ' + r.status); }
-                return r.json();
-            })
-            .then(function (data) {
+            .done(function (data) {
                 if (data.success) {
+                    rtUpdateCsrf(data.csrf_token, delBtn);
                     var timelineItem = delBtn.closest('.timeline-item');
                     if (timelineItem) { timelineItem.remove(); }
                 } else {
                     alert(data.message || 'Could not delete task.');
                 }
             })
-            .catch(function (err) {
-                alert('Network error. Please try again.');
-                console.error('[RefactoryTools] delete error:', err);
+            .fail(function (xhr) {
+                console.error('[Pellissari Plus] delete error:', xhr && xhr.status);
+                alert('Delete error: HTTP ' + (xhr && xhr.status));
             });
         }
     });
@@ -2532,7 +2725,7 @@ var RtTaskActions = (function () {
         var modalEl   = document.getElementById('rt-task-complete-modal');
 
         if (!modalEl || !itypeEl || !iidEl) {
-            console.error('[RefactoryTools] openModal: modal elements not found');
+            console.error('[Pellissari Plus] openModal: modal elements not found');
             return;
         }
 
@@ -2628,7 +2821,7 @@ var RtTaskActions = (function () {
 
         // Q4: guard against missing DOM elements
         if (!itypeEl || !iidEl || !hoursEl || !minsEl || !contentEl || !btn || !errorEl) {
-            console.error('[RefactoryTools] submitCompletion: modal elements not found');
+            console.error('[Pellissari Plus] submitCompletion: modal elements not found');
             return;
         }
 
@@ -2674,48 +2867,35 @@ var RtTaskActions = (function () {
         fd.append('hours',            hours);
         fd.append('minutes',          minutes);
         fd.append('content',          content);
-        fd.append('_glpi_csrf_token', rtGetCsrf());
+        fd.append('_glpi_csrf_token', rtGetCsrf(modalEl));
         if (fileEl && fileEl.files && fileEl.files[0]) {
             fd.append('attachment', fileEl.files[0]);
         }
 
-        fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(function (r) {
-            if (!r.ok) { throw new Error('HTTP ' + r.status); }
-            return r.json();
+        $.ajax({
+            url:         AJAX_URL,
+            method:      'POST',
+            dataType:    'json',
+            data:        fd,
+            processData: false,
+            contentType: false,
         })
-        .then(function (data) {
+        .done(function (data) {
+            var card2 = document.querySelector(
+                '.timeline-item[data-itemtype="' + itemtype + '"][data-items-id="' + itemsId + '"]'
+            );
+            rtUpdateCsrf(data.csrf_token, card2);
             if (data.success) {
                 var modalEl = document.getElementById('rt-task-complete-modal');
                 rtHideModal(modalEl);
 
-                var card = document.querySelector(
-                    '.timeline-item[data-itemtype="' + itemtype + '"][data-items-id="' + itemsId + '"]'
-                );
-                if (card) {
-                    // Atualiza badge com rótulo do servidor (i18n correto)
-                    var badge = card.querySelector('.rt-task-badge');
-                    if (badge) {
-                        badge.className   = 'badge ' + (data.state_class || 'bg-success-lt text-success') + ' rt-task-badge';
-                        badge.textContent = data.state_label || '';
-                    }
-
-                    // Substitui botão Concluir por botão Reabrir
-                    var completeBtn = card.querySelector('.rt-task-complete-btn');
-                    if (completeBtn) {
-                        var reopenBtn = document.createElement('button');
-                        reopenBtn.type      = 'button';
-                        reopenBtn.className = 'btn btn-sm btn-ghost-warning rt-task-reopen-btn';
-                        reopenBtn.setAttribute('data-itemtype', itemtype);
-                        reopenBtn.setAttribute('data-items-id', itemsId);
-                        // S2: evitar XSS — ícone via createElement, label via textContent
-                        var reopenIcon = document.createElement('i');
-                        reopenIcon.className = 'ti ti-refresh me-1';
-                        reopenBtn.appendChild(reopenIcon);
-                        reopenBtn.appendChild(document.createTextNode(data.reopen_label || 'Reabrir'));
-                        completeBtn.parentNode.replaceChild(reopenBtn, completeBtn);
-                    }
-                }
+                // Concluir muda o estado da tarefa E recalcula campos do chamado
+                // (Duração total) e pode criar a próxima tarefa da sequência. Esses
+                // valores são renderizados pelo GLPI FORA do nosso card, então
+                // recarregamos a página para refleti-los de forma confiável: duração
+                // total atualizada, estado/botões corretos e lock de edição da
+                // tarefa concluída já ativo no próximo clique em editar.
+                window.location.reload();
             } else {
                 // Q1: mensagens de erro do servidor via data-msg-* (i18n)
                 errorEl.textContent = data.message
@@ -2724,18 +2904,274 @@ var RtTaskActions = (function () {
                 errorEl.classList.remove('d-none');
             }
         })
-        .catch(function () {
+        .fail(function () {
             // Q1: mensagem de rede via data-msg-network-error (i18n)
             errorEl.textContent = errorEl.getAttribute('data-msg-network-error')
                 || 'Network error. Please check your connection and try again.';
             errorEl.classList.remove('d-none');
         })
-        .finally(function () {
+        .always(function () {
             btn.disabled = false;
             spinner.classList.add('d-none');
             icon.classList.remove('d-none');
         });
     }
+
+    // -----------------------------------------------------------------
+    // Popover de planejamento (begin/end datetime)
+    // -----------------------------------------------------------------
+
+    var _planCtx = { itemtype: '', itemsId: '', btn: null };
+
+    // Posiciona um popover (position:fixed) junto ao botão: abaixo quando cabe,
+    // senão ACIMA; nunca sai da janela (o botão costuma ficar no rodapé da
+    // timeline, logo acima da barra de ações do chamado).
+    function rtPlacePopover(pop, triggerBtn) {
+        var rect = triggerBtn.getBoundingClientRect();
+        var w    = pop.offsetWidth  || 300;
+        var h    = pop.offsetHeight || 0;
+        var vw   = window.innerWidth;
+        var vh   = window.innerHeight;
+        var left = Math.min(rect.left, vw - w - 8);
+        var top  = rect.bottom + 6;
+        if (top + h > vh - 8) {
+            top = rect.top - 6 - h;
+        }
+        pop.style.left = Math.max(8, left) + 'px';
+        pop.style.top  = Math.max(8, Math.min(top, vh - h - 8)) + 'px';
+    }
+
+    function rtOpenPlanPopover(triggerBtn, itemtype, itemsId, begin, end) {
+        var pop = document.getElementById('rt-plan-popover');
+        if (!pop) { return; }
+
+        _planCtx.itemtype = itemtype;
+        _planCtx.itemsId  = itemsId;
+        _planCtx.btn      = triggerBtn;
+
+        // Preenche campos com valores atuais da tarefa
+        var beginEl = document.getElementById('rt-plan-begin');
+        var endEl   = document.getElementById('rt-plan-end');
+        var errorEl = document.getElementById('rt-plan-error');
+        if (beginEl) { beginEl.value = begin ? begin.replace(' ', 'T').substring(0, 16) : ''; }
+        if (endEl)   { endEl.value   = end   ? end.replace(' ', 'T').substring(0, 16)   : ''; }
+        if (errorEl) { errorEl.classList.add('d-none'); errorEl.textContent = ''; }
+
+        // Posiciona o popover abaixo do botão.
+        // position:fixed — coordenadas relativas ao viewport, NÃO ao documento.
+        // Não somar window.scrollY/scrollX (causaria deslocamento fora da tela).
+        pop.style.display = 'block';
+        rtPlacePopover(pop, triggerBtn);
+
+        // Foca o campo de início
+        setTimeout(function () { if (beginEl) { beginEl.focus(); } }, 50);
+    }
+
+    function rtClosePlanPopover() {
+        var pop = document.getElementById('rt-plan-popover');
+        if (pop) { pop.style.display = 'none'; }
+    }
+
+    function rtSubmitPlan() {
+        var beginEl  = document.getElementById('rt-plan-begin');
+        var endEl    = document.getElementById('rt-plan-end');
+        var errorEl  = document.getElementById('rt-plan-error');
+        var saveBtn  = document.getElementById('rt-plan-save');
+        var spinner  = document.getElementById('rt-plan-spinner');
+        var icon     = document.getElementById('rt-plan-icon');
+
+        if (!beginEl || !endEl || !saveBtn) { return; }
+
+        var begin = beginEl.value;
+        var end   = endEl.value;
+
+        if (errorEl) { errorEl.classList.add('d-none'); }
+        saveBtn.disabled = true;
+        if (spinner) { spinner.classList.remove('d-none'); }
+        if (icon)    { icon.classList.add('d-none'); }
+
+        $.ajax({
+            url:      AJAX_URL,
+            method:   'POST',
+            dataType: 'json',
+            data:     {
+                action:   'plan',
+                itemtype: _planCtx.itemtype,
+                items_id: _planCtx.itemsId,
+                begin:    begin,
+                end:      end,
+            },
+        })
+        .done(function (data) {
+            rtUpdateCsrf(data.csrf_token);
+            if (!data.success) {
+                if (errorEl) {
+                    errorEl.textContent = data.message || 'Could not save planning.';
+                    errorEl.classList.remove('d-none');
+                }
+                return;
+            }
+            // Atualiza os data-begin/end no botão para o próximo clique
+            if (_planCtx.btn) {
+                _planCtx.btn.setAttribute('data-begin', begin.replace('T', ' ') + ':00');
+                _planCtx.btn.setAttribute('data-end',   end.replace('T', ' ')   + ':00');
+            }
+            rtClosePlanPopover();
+        })
+        .fail(function (xhr) {
+            if (errorEl) {
+                errorEl.textContent = 'Network error. Please try again.';
+                errorEl.classList.remove('d-none');
+            }
+            console.error('[Pellissari Plus] plan error:', xhr && xhr.status);
+        })
+        .always(function () {
+            saveBtn.disabled = false;
+            if (spinner) { spinner.classList.add('d-none'); }
+            if (icon)    { icon.classList.remove('d-none'); }
+        });
+    }
+
+    // Fecha ao clicar fora do popover
+    document.addEventListener('click', function (e) {
+        var pop = document.getElementById('rt-plan-popover');
+        if (!pop || pop.style.display === 'none') { return; }
+        if (!pop.contains(e.target) && !e.target.closest('.rt-task-plan-btn')) {
+            rtClosePlanPopover();
+        }
+    }, true);
+
+    // Botões de salvar/cancelar do popover
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('.rt-plan-cancel')) { rtClosePlanPopover(); return; }
+        if (e.target.closest('#rt-plan-save'))   { rtSubmitPlan(); return; }
+    });
+
+    // -----------------------------------------------------------------
+    // Pendência (pendente + motivo de pendência) — popover + alternância
+    // in-place dos botões, sem recarregar a página.
+    // -----------------------------------------------------------------
+
+    var _pendCtx = { itemtype: '', itemsId: '', bar: null };
+
+    function rtOpenPendingPopover(triggerBtn, itemtype, itemsId) {
+        var pop = document.getElementById('rt-pending-popover');
+        if (!pop) { return; }
+
+        _pendCtx.itemtype = itemtype;
+        _pendCtx.itemsId  = itemsId;
+        _pendCtx.bar      = triggerBtn.closest('.rt-task-actions');
+
+        var errorEl = document.getElementById('rt-pending-error');
+        if (errorEl) { errorEl.classList.add('d-none'); errorEl.textContent = ''; }
+
+        // Volta ao escopo padrão (somente a tarefa) a cada abertura.
+        var scopeTask = document.getElementById('rt-pending-scope-task');
+        if (scopeTask) { scopeTask.checked = true; rtSyncPendingScopeHint(); }
+
+        // position:fixed — coordenadas relativas ao viewport.
+        pop.style.display = 'block';
+        rtPlacePopover(pop, triggerBtn);
+    }
+
+    function rtSyncPendingScopeHint() {
+        var hint = document.getElementById('rt-pending-scope-hint');
+        var sel  = document.querySelector('input[name="rt_pending_scope"]:checked');
+        if (!hint || !sel) { return; }
+        hint.textContent = sel.value === 'both' ? hint.dataset.hintBoth : hint.dataset.hintTask;
+    }
+
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.name === 'rt_pending_scope') { rtSyncPendingScopeHint(); }
+    });
+
+    function rtClosePendingPopover() {
+        var pop = document.getElementById('rt-pending-popover');
+        if (pop) { pop.style.display = 'none'; }
+    }
+
+    function rtSubmitPending() {
+        var errorEl    = document.getElementById('rt-pending-error');
+        var confirmBtn = document.getElementById('rt-pending-confirm');
+        var spinner    = document.getElementById('rt-pending-spinner');
+
+        // Motivo de pendência selecionado (select2 lido via jQuery).
+        var reasonId = 0;
+        var wrap = document.getElementById('rt-pending-reason-wrap');
+        if (wrap) {
+            var sel = wrap.querySelector('select');
+            if (sel) { reasonId = (window.jQuery ? jQuery(sel).val() : sel.value) || 0; }
+        }
+
+        // Escopo: somente a tarefa (padrão) ou tarefa + chamado.
+        var scopeEl = document.querySelector('input[name="rt_pending_scope"]:checked');
+        var scope   = scopeEl ? scopeEl.value : 'task';
+
+        if (errorEl)    { errorEl.classList.add('d-none'); }
+        if (confirmBtn) { confirmBtn.disabled = true; }
+        if (spinner)    { spinner.classList.remove('d-none'); }
+
+        $.ajax({
+            url:      AJAX_URL,
+            method:   'POST',
+            dataType: 'json',
+            data:     {
+                action:            'pend',
+                itemtype:          _pendCtx.itemtype,
+                items_id:          _pendCtx.itemsId,
+                pendingreasons_id: reasonId,
+                scope:             scope,
+            },
+        })
+        .done(function (data) {
+            rtUpdateCsrf(data.csrf_token);
+            if (!data.success) {
+                if (errorEl) {
+                    errorEl.textContent = data.message || 'Could not update task.';
+                    errorEl.classList.remove('d-none');
+                }
+                return;
+            }
+            rtClosePendingPopover();
+            // Pendenciar muda o status do chamado pai (→ Pendente), renderizado
+            // fora do card. Recarrega para refletir o status e esconder o botão
+            // Concluir de forma confiável.
+            window.location.reload();
+        })
+        .fail(function (xhr) {
+            if (errorEl) {
+                errorEl.textContent = 'Network error. Please try again.';
+                errorEl.classList.remove('d-none');
+            }
+            console.error('[Pellissari Plus] pend error:', xhr && xhr.status);
+        })
+        .always(function () {
+            if (confirmBtn) { confirmBtn.disabled = false; }
+            if (spinner)    { spinner.classList.add('d-none'); }
+        });
+    }
+
+    // Fecha popover de pendência ao clicar fora (ignora cliques no próprio
+    // popover, no botão Pendência e no dropdown select2 do motivo — que é
+    // renderizado fora do popover, anexado ao <body>).
+    document.addEventListener('click', function (e) {
+        var pop = document.getElementById('rt-pending-popover');
+        if (!pop || pop.style.display === 'none') { return; }
+        if (pop.contains(e.target)
+            || e.target.closest('.rt-task-pending-btn')
+            || e.target.closest('.select2-container')
+            || e.target.closest('.select2-dropdown')
+            || e.target.closest('.select2-results')) {
+            return;
+        }
+        rtClosePendingPopover();
+    }, true);
+
+    // Confirmar / cancelar do popover de pendência
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('.rt-pending-cancel'))  { rtClosePendingPopover(); return; }
+        if (e.target.closest('#rt-pending-confirm')) { rtSubmitPending(); return; }
+    });
 
     return {
         openModal:   openModal,
@@ -2757,7 +3193,7 @@ var RtTaskActions = (function () {
         var problemSel = document.querySelector('select[name="problemtemplates_id"]');
         if (!problemSel) {
             // Q2: informa se o ponto de ancoragem não existir nesta versão do GLPI
-            console.warn('[RefactoryTools] RtEntityConfig: select[name="problemtemplates_id"] não encontrado — injeção do modelo de tarefa ignorada');
+            console.warn('[Pellissari Plus] RtEntityConfig: select[name="problemtemplates_id"] não encontrado — injeção do modelo de tarefa ignorada');
             return;
         }
 
@@ -2765,7 +3201,7 @@ var RtTaskActions = (function () {
         var row = problemSel.closest('.row') || problemSel.closest('tr') || problemSel.parentNode;
         if (!row) {
             // Q3: diagnóstico quando o container de linha não for encontrado
-            console.warn('[RefactoryTools] RtEntityConfig: container de linha do "problemtemplates_id" não encontrado — injeção ignorada');
+            console.warn('[Pellissari Plus] RtEntityConfig: container de linha do "problemtemplates_id" não encontrado — injeção ignorada');
             return;
         }
 
@@ -2810,7 +3246,7 @@ var RtTaskActions = (function () {
                 // B3: CSRF obrigatório — aborta se token não encontrado
                 var csrfEl = document.querySelector('input[name="_glpi_csrf_token"]');
                 if (!csrfEl || !csrfEl.value) {
-                    console.error('[RefactoryTools] RtEntityConfig: CSRF token não encontrado — save abortado');
+                    console.error('[Pellissari Plus] RtEntityConfig: CSRF token não encontrado — save abortado');
                     return;
                 }
                 var fd = new URLSearchParams({
@@ -2825,9 +3261,9 @@ var RtTaskActions = (function () {
                     body:    fd.toString(),
                 }).then(function (r) { return r.json(); })
                   .then(function (d) {
-                      if (!d.success) { console.error('[RefactoryTools] entity template save failed'); }
+                      if (!d.success) { console.error('[Pellissari Plus] entity template save failed'); }
                   })
-                  .catch(function (e) { console.error('[RefactoryTools] entity template save error', e); });
+                  .catch(function (e) { console.error('[Pellissari Plus] entity template save error', e); });
             });
         }
     }
@@ -2841,4 +3277,219 @@ var RtTaskActions = (function () {
     // Retry para o caso de GLPI carregar o form via AJAX
     setTimeout(init, 600);
     setTimeout(init, 1800);
+}());
+
+/* =========================================================================
+ * Pellissari Plus — KB Approval: modal de reprovação com devolutiva OBRIGATÓRIA
+ *
+ * Os botões .pl-kb-reject-btn (conteúdo e alvo) abrem um modal único. A
+ * aprovação continua sendo um submit direto; só a reprovação passa por aqui,
+ * exigindo uma devolutiva antes de enviar.
+ * ========================================================================= */
+(function () {
+    'use strict';
+
+    var ctx = { action: '', proposal: '', kb: '' };
+
+    function showModal(el) {
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(el).show();
+        } else if (window.jQuery && jQuery.fn.modal) {
+            jQuery(el).modal('show');
+        } else {
+            el.style.display = 'block'; el.classList.add('show');
+        }
+    }
+    function hideModal(el) {
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(el).hide();
+        } else if (window.jQuery && jQuery.fn.modal) {
+            jQuery(el).modal('hide');
+        } else {
+            el.style.display = 'none'; el.classList.remove('show');
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.pl-kb-reject-btn');
+        if (btn) {
+            e.preventDefault();
+            var modal = document.getElementById('pl-kb-reject-modal');
+            if (!modal) { return; }
+            ctx.action   = btn.getAttribute('data-action') || 'reject';
+            ctx.proposal = btn.getAttribute('data-proposal') || '';
+            ctx.kb       = btn.getAttribute('data-kb') || modal.getAttribute('data-kb') || '';
+            var ta = document.getElementById('pl-kb-reject-comment');
+            if (ta) { ta.value = ''; ta.classList.remove('is-invalid'); }
+            showModal(modal);
+            setTimeout(function () { if (ta) { ta.focus(); } }, 300);
+            return;
+        }
+
+        var confirmBtn = e.target.closest('#pl-kb-reject-confirm');
+        if (confirmBtn) {
+            e.preventDefault();
+            var modalEl = document.getElementById('pl-kb-reject-modal');
+            var textarea = document.getElementById('pl-kb-reject-comment');
+            var comment = textarea ? textarea.value.trim() : '';
+            if (comment === '') {
+                if (textarea) { textarea.classList.add('is-invalid'); textarea.focus(); }
+                return;
+            }
+            var postUrl = modalEl.getAttribute('data-post-url');
+            var csrf    = modalEl.getAttribute('data-csrf');
+
+            var form = document.createElement('form');
+            form.method = 'post';
+            form.action = postUrl;
+            form.style.display = 'none';
+            function add(name, value) {
+                var i = document.createElement('input');
+                i.type = 'hidden'; i.name = name; i.value = value;
+                form.appendChild(i);
+            }
+            add('_glpi_csrf_token', csrf);
+            add('_action', ctx.action);
+            add('proposal_id', ctx.proposal);
+            add('knowbaseitems_id', ctx.kb);
+            add('comment', comment);
+            document.body.appendChild(form);
+            hideModal(modalEl);
+            form.submit();
+        }
+    });
+}());
+
+/* =========================================================================
+ * Pellissari Plus — Tarefa "Informação": esconde campos sem sentido
+ *
+ * Numa tarefa de Informação (state=0) não faz sentido data, duração, "Planejar
+ * esta tarefa" nem o botão de pendência. Ao escolher esse estado no formulário
+ * (criação ou edição), esses controles nativos ficam ocultos; voltando a
+ * To-do/Concluída, reaparecem. Usa a classe .rt-info-hidden (própria) para não
+ * colidir com o hardening que usa .rt-force-hidden.
+ * ========================================================================= */
+(function () {
+    'use strict';
+
+    var STATE_INFO = '0';
+    var STATE_TODO = '1';
+    var STATE_DONE = '2';
+
+    function fieldWrap(form, name) {
+        var el = form.querySelector('[data-testid="form-field-' + name + '"]');
+        if (el) { return el; }
+        var input = form.querySelector('[name="' + name + '"]');
+        return input ? input.closest('.form-field') : null;
+    }
+
+    function apply(form) {
+        if (!form) { return; }
+        var stateSel = form.querySelector('[name="state"]');
+        if (!stateSel) { return; }
+        // Só formulários de TAREFA (têm duração/actiontime); ignora acompanhamentos.
+        if (!form.querySelector('[name="actiontime"], [data-testid="form-field-actiontime"]')) { return; }
+
+        var isInfo = String(stateSel.value) === STATE_INFO;
+
+        ['date', 'actiontime'].forEach(function (n) {
+            var w = fieldWrap(form, n);
+            if (w) { w.classList.toggle('rt-info-hidden', isInfo); }
+        });
+
+        form.querySelectorAll('button[id^="plan"], button[name="unplan"], [id^="viewplan"]').forEach(function (b) {
+            b.classList.toggle('rt-info-hidden', isInfo);
+        });
+
+        var pend = form.querySelector('[id^="pending-reasons-control"]');
+        if (pend) { pend.classList.toggle('rt-info-hidden', isInfo); }
+
+        applyCreation(form, stateSel);
+    }
+
+    // ---------------------------------------------------------------------
+    // Criação de tarefa: não se cria tarefa já Concluída (a opção some do
+    // dropdown) e, em "A fazer", duração e "Salvar e adicionar à base de
+    // conhecimento" ficam ocultos — a duração é informada ao concluir.
+    // O formulário de NOVA tarefa tem o botão name="add" (a edição tem "update").
+    // ---------------------------------------------------------------------
+    function isCreationForm(form) {
+        return !!form.querySelector('button[name="add"]');
+    }
+
+    function applyCreation(form, stateSel) {
+        if (!isCreationForm(form)) { return; }
+
+        stateSel.classList.add('rt-state-create');
+        // Valor padrão vindo da configuração pode ser "Concluída": volta para "A fazer".
+        if (String(stateSel.value) === STATE_DONE) {
+            if (window.jQuery) {
+                jQuery(stateSel).val(STATE_TODO).trigger('change');
+            } else {
+                stateSel.value = STATE_TODO;
+            }
+        }
+
+        var isTodo = String(stateSel.value) === STATE_TODO;
+        ['actiontime', '_task_to_kb'].forEach(function (n) {
+            var w = fieldWrap(form, n);
+            if (w) { w.classList.toggle('rt-todo-hidden', isTodo); }
+        });
+    }
+
+    // O select2 anexa a lista de opções ao <body>: marcamos o dropdown aberto
+    // para que o CSS do plugin esconda a opção "Concluída".
+    if (window.jQuery) {
+        jQuery(document).on('select2:open', 'select.rt-state-create', function () {
+            var s2 = jQuery(this).data('select2');
+            if (s2 && s2.$dropdown) { s2.$dropdown.addClass('rt-state-create-dropdown'); }
+        });
+    }
+
+    function scan() {
+        document.querySelectorAll('form').forEach(function (f) {
+            if (f.querySelector('[name="state"]')) { apply(f); }
+        });
+    }
+
+    function onStateChange(target) {
+        var sel = target && target.closest ? target.closest('[name="state"]') : null;
+        if (!sel) { return; }
+        var f = sel.closest('form');
+        if (f) { setTimeout(function () { apply(f); }, 0); }
+    }
+
+    // Listener nativo (fallback para qualquer <select> comum).
+    document.addEventListener('change', function (e) { onStateChange(e.target); });
+
+    // O estado da tarefa é um dropdown SELECT2 (Planning::dropdownState). O
+    // select2 dispara 'change' via jQuery, que NÃO gera um evento DOM nativo —
+    // então o listener acima nunca via a troca para "Informação". Escutamos
+    // também via jQuery para capturar a seleção no dropdown nativo.
+    if (window.jQuery) {
+        jQuery(document).on('change', 'select[name="state"]', function () {
+            onStateChange(this);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scan);
+    } else {
+        scan();
+    }
+    document.addEventListener('glpi:timeline:refresh', function () { setTimeout(scan, 150); });
+    document.addEventListener('glpi:itil:refresh', function () { setTimeout(scan, 150); });
+
+    // O formulário de NOVA tarefa pode ser exibido por um clique (aba/botão) após
+    // a carga, quando o scan inicial já rodou. Reescaneia (debounced) após cliques
+    // para aplicar o estado "Informação" assim que o form aparece. scan() é barato
+    // e idempotente, então não há risco de loop.
+    var scanTimer = null;
+    document.addEventListener('click', function () {
+        clearTimeout(scanTimer);
+        scanTimer = setTimeout(scan, 300);
+    });
+
+    setTimeout(scan, 600);
+    setTimeout(scan, 1500);
 }());

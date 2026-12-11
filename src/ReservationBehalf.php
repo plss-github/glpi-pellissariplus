@@ -1,6 +1,6 @@
 <?php
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use DBConnection;
 use Migration;
@@ -12,7 +12,7 @@ final class ReservationBehalf
 
     public static function getTable(): string
     {
-        return 'glpi_plugin_refactorytools_reservation_behalf';
+        return 'glpi_plugin_pellissariplus_reservation_behalf';
     }
 
     public static function setPending(int $for_users_id): void

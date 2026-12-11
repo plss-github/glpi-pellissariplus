@@ -1,17 +1,11 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Relatório de reservas — só para quem o administrador autorizou (ver
- * `Settings::canViewReservationReport()`), independente do direito nativo de
- * reserva.
- */
+/** Relatório de reservas — só para quem o administrador autorizou (ver `Settings::canViewReservationReport()`), independente do direito nativo de reserva. */
 
 use Glpi\Exception\Http\AccessDeniedHttpException;
-use GlpiPlugin\Refactorytools\ReservationMenu;
-use GlpiPlugin\Refactorytools\ReservationSearchView;
-use GlpiPlugin\Refactorytools\Settings;
+use GlpiPlugin\Pellissariplus\ReservationMenu;
+use GlpiPlugin\Pellissariplus\ReservationSearchView;
+use GlpiPlugin\Pellissariplus\Settings;
 
 /** @var array $CFG_GLPI */
 global $CFG_GLPI;
@@ -23,18 +17,17 @@ if (!Settings::canViewReservationReport()) {
 }
 
 Html::header(
-    __('Reservation report', 'refactorytools'),
+    __('Reservation report', 'pellissariplus'),
     $_SERVER['PHP_SELF'],
     'tools',
     ReservationMenu::getMenuItemKey(),
-    'refactorytools_reservation_report'
+    'refactory_reservation_report'
 );
 
-// Tab nav
 echo '<ul class="nav nav-tabs mb-0 px-3 pt-2">';
-echo '<li class="nav-item"><a class="nav-link" href="' . htmlescape($CFG_GLPI['root_doc']) . '/plugins/refactorytools/front/reservations.php"><i class="ti ti-calendar me-1"></i>' . htmlescape(__('Reservations', 'refactorytools')) . '</a></li>';
-echo '<li class="nav-item"><a class="nav-link" href="' . htmlescape($CFG_GLPI['root_doc']) . '/plugins/refactorytools/front/reservation_history.php"><i class="ti ti-history me-1"></i>' . htmlescape(__('History', 'refactorytools')) . '</a></li>';
-echo '<li class="nav-item"><a class="nav-link active" href="#"><i class="ti ti-chart-bar me-1"></i>' . htmlescape(__('Reports', 'refactorytools')) . '</a></li>';
+echo '<li class="nav-item"><a class="nav-link" href="' . htmlescape($CFG_GLPI['root_doc']) . '/plugins/pellissariplus/front/reservations.php"><i class="ti ti-calendar me-1"></i>' . htmlescape(__('Reservations', 'pellissariplus')) . '</a></li>';
+echo '<li class="nav-item"><a class="nav-link" href="' . htmlescape($CFG_GLPI['root_doc']) . '/plugins/pellissariplus/front/reservation_history.php"><i class="ti ti-history me-1"></i>' . htmlescape(__('History', 'pellissariplus')) . '</a></li>';
+echo '<li class="nav-item"><a class="nav-link active" href="#"><i class="ti ti-chart-bar me-1"></i>' . htmlescape(__('Reports', 'pellissariplus')) . '</a></li>';
 echo '</ul>';
 
 Search::show(ReservationSearchView::class);

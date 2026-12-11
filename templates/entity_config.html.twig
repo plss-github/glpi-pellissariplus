@@ -1,117 +1,49 @@
-{#
- # RefactoryTools — aba de features por entidade.
- # NULL = herdar do pai. Toggle aparece indeterminado quando herdar.
- #}
+
 
 <div class="card">
     <form method="post">
         <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
-        <input type="hidden" name="_refactorytools_entity_update" value="1">
+        <input type="hidden" name="_refactory_entity_update" value="1">
 
         <div class="card-header">
             <h3 class="card-title d-flex align-items-center gap-2">
-                <i class="ti ti-calendar-week"></i>
-                {{ __('RefactoryTools — features actives for this entity', 'refactorytools') }}
+                <i class="ti ti-clipboard-check"></i>
+                {{ __('Pellissari Plus', 'pellissariplus') }}
             </h3>
         </div>
 
         <div class="card-body">
 
-            {# ------------------------------------------------------------------ #}
-            {# Modelo de conclusão de tarefa                                       #}
-            {# ------------------------------------------------------------------ #}
-            <div class="mb-4">
+            
+            
+            <div class="mb-3">
                 <h4 class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
                     <i class="ti ti-clipboard-check text-primary"></i>
-                    {{ __('Task completion template', 'refactorytools') }}
+                    {{ __('Task completion template', 'pellissariplus') }}
                 </h4>
                 <p class="text-muted small mb-3">
                     <i class="ti ti-info-circle me-1"></i>
-                    {{ __('Choose the default completion template for tasks in this entity. The template defines which fields are required when concluding a task.', 'refactorytools') }}
+                    {{ __('Choose the default completion template for tasks in this entity. The template defines which fields are required when concluding a task.', 'pellissariplus') }}
                 </p>
                 <div class="row g-3 align-items-center">
                     <div class="col-auto">
                         <label class="col-form-label fw-semibold">
-                            {{ __('Default task template', 'refactorytools') }}
+                            {{ __('Task completion template', 'pellissariplus') }}
                         </label>
                     </div>
                     <div class="col">
-                        {# Q4: | raw é seguro — template_dropdown vem do renderer GLPI (Dropdown::show), não de entrada de usuário #}
+                        
                         {{ template_dropdown | raw }}
                     </div>
                 </div>
             </div>
-            <p class="text-muted small mb-3">
-                {{ __('Features disabled globally are not shown. Toggle "inherit" to follow the parent entity setting.', 'refactorytools') }}
-            </p>
 
-            <div class="row g-3">
-                {% for key, card in features %}
-                    {% set own_val     = current[key] ?? null %}
-                    {% set parent_val  = parent_values[key] ?? '1' %}
-                    {% set is_inherit  = (own_val is null) %}
-                    {% set effective   = is_inherit ? parent_val : own_val %}
-
-                    <div class="col-12 col-md-6 col-xl-4">
-                        <div class="card h-100 border {{ effective == '1' ? 'border-primary' : '' }}">
-                            <div class="card-body">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <i class="{{ card.icon }} fs-4 text-muted"></i>
-                                    <strong class="flex-grow-1">{{ card.title }}</strong>
-                                </div>
-
-                                <div class="d-flex align-items-center justify-content-between mt-2">
-                                    {# Toggle de herança #}
-                                    <label class="d-flex align-items-center gap-1 text-muted small">
-                                        <input type="checkbox"
-                                               class="form-check-input me-1"
-                                               name="_inherit_{{ key }}"
-                                               value="1"
-                                               id="inherit_{{ key }}"
-                                               {{ is_inherit ? 'checked' : '' }}
-                                               onchange="toggleInherit(this, '{{ key }}', '{{ parent_val }}')">
-                                        {{ __('Inherit', 'refactorytools') }}
-                                        <span class="badge bg-secondary ms-1">{{ parent_val == '1' ? __('On', 'refactorytools') : __('Off', 'refactorytools') }}</span>
-                                    </label>
-
-                                    {# Toggle de valor próprio #}
-                                    <div class="form-check form-switch mb-0">
-                                        <input class="form-check-input"
-                                               type="checkbox"
-                                               name="{{ key }}"
-                                               value="1"
-                                               id="{{ key }}"
-                                               {{ effective == '1' ? 'checked' : '' }}
-                                               {{ is_inherit ? 'disabled' : '' }}
-                                               onchange="this.closest('.card').classList.toggle('border-primary', this.checked)">
-                                        <input type="hidden" name="_defined_{{ key }}" value="1">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
         </div>
 
         <div class="card-footer text-end">
             <button type="submit" class="btn btn-primary">
-                {{ __('Save', 'refactorytools') }}
+                {{ __('Save', 'pellissariplus') }}
             </button>
         </div>
     </form>
 </div>
-
-<script>
-function toggleInherit(checkbox, key, parentVal) {
-    const toggle  = document.getElementById(key);
-    const card    = toggle.closest('.card');
-    if (checkbox.checked) {
-        toggle.disabled = true;
-        toggle.checked  = parentVal === '1';
-    } else {
-        toggle.disabled = false;
-    }
-    card.classList.toggle('border-primary', toggle.checked);
-}
-</script>

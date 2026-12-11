@@ -1,19 +1,8 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Nota do gestor sobre UM compromisso do calendário, independente do
- * itemtype real por trás dele (Chamado, Reserva, Lembrete...).
- *
- * Várias linhas por compromisso (itemtype+items_id): um histórico de notas,
- * não um campo único que a próxima edição sobrescreve. A nota é sobre o
- * EVENTO, não sobre uma relação gestor-subordinado guardada à parte — quem
- * pode gravá-la é decidido a cada chamada por `AccessPolicy::canManageNoteFor()`,
- * nunca lido de volta desta tabela.
- */
+/** Nota do gestor sobre UM compromisso do calendário, independente do itemtype real por trás dele (Chamado, Reserva, Lembrete...). */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use DBConnection;
 use Migration;
@@ -23,7 +12,7 @@ final class EventNotes
 {
     public static function getTable(): string
     {
-        return 'glpi_plugin_refactorytools_notes';
+        return 'glpi_plugin_pellissariplus_notes';
     }
 
     public static function install(Migration $migration): void
@@ -33,11 +22,6 @@ final class EventNotes
 
         $table = self::getTable();
 
-        // Rename do plugin (planner -> refactorytools): a tabela de uma
-        // instalação antiga só precisa mudar de nome, os dados continuam
-        // válidos como estão. Feito antes de qualquer outra checagem, para
-        // que a migração do índice único logo abaixo já opere sobre o nome
-        // novo.
         $old_table = 'glpi_plugin_planner_notes';
         if (!$DB->tableExists($table) && $DB->tableExists($old_table)) {
             $DB->doQuery("RENAME TABLE `{$old_table}` TO `{$table}`");
@@ -65,10 +49,6 @@ final class EventNotes
             return;
         }
 
-        // Instalações existentes vinham com uma linha só por compromisso
-        // (`UNIQUE KEY unicity`), que travava em uma nota só. Trocar por um
-        // índice comum de leitura libera múltiplas notas por compromisso sem
-        // perder as já gravadas.
         if ($DB->fieldExists($table, 'itemtype') && self::hasUniqueIndex($table, 'unicity')) {
             $DB->doQuery("ALTER TABLE `{$table}` DROP INDEX `unicity`");
             $DB->doQuery("ALTER TABLE `{$table}` ADD INDEX `pair` (`itemtype`, `items_id`)");
@@ -97,9 +77,7 @@ final class EventNotes
     }
 
     /**
-     * Uma consulta só, pelos pares (itemtype, items_id) já presentes na
-     * resposta — nunca uma consulta por evento. Usa OR de pares exatos para
-     * evitar contaminação cruzada entre itemtypes distintos com o mesmo items_id.
+     * Uma consulta só, pelos pares (itemtype, items_id) já presentes na resposta.
      *
      * @param array<int, array{0: string, 1: int}> $pairs  lista de [itemtype, items_id]
      * @return array<string, array<int, array{id: int, note: string, author_name: string, users_id_owner: int, date_mod: string}>> chave "itemtype|items_id", notas mais recentes primeiro
@@ -142,14 +120,7 @@ final class EventNotes
         return $out;
     }
 
-    /**
-     * Grava uma nota de um compromisso. Sem `$note_id`, sempre acrescenta uma
-     * linha nova ao histórico — não sobrescreve a anterior, é assim que várias
-     * notas convivem no mesmo compromisso. Com `$note_id`, edita aquela nota
-     * específica no lugar (o chamador já confirmou que ela pertence a este
-     * par itemtype/items_id antes de chegar aqui). Nota vazia só é aceita em
-     * conjunto com `$note_id`, e apaga a linha em vez de gravar texto vazio.
-     */
+    /** Grava uma nota de um compromisso. Sem `$note_id`, sempre acrescenta uma linha nova ao histórico — não sobrescreve a anterior, é assim que várias notas convivem no mesmo compromisso. Com `$note_id`, edita aquela nota específica no lugar (o chamador já confirmou que ela pertence a este par itemtype/items_id antes de chegar aqui). Nota vazia só é aceita em conjunto com `$note_id`, e apaga a linha em vez de gravar texto vazio. */
     public static function save(
         string $itemtype,
         int $items_id,
@@ -172,8 +143,7 @@ final class EventNotes
                 'id'              => $note_id,
                 'itemtype'        => $itemtype,
                 'items_id'        => $items_id,
-                // Só o autor da nota pode apagá-la; evita que outro gestor
-                // do mesmo evento delete uma nota que não escreveu.
+
                 'users_id_author' => $users_id_author,
             ]);
         }
@@ -192,7 +162,7 @@ final class EventNotes
                 'id'              => $note_id,
                 'itemtype'        => $itemtype,
                 'items_id'        => $items_id,
-                // Só o autor pode editar; evita IDOR entre gestores do mesmo evento.
+
                 'users_id_author' => $users_id_author,
             ]);
         } else {
@@ -200,9 +170,6 @@ final class EventNotes
             $note_id = (int) $DB->insertId();
         }
 
-        // Dono anotando a própria agenda não recebe e-mail sobre si mesmo —
-        // `NotificationTargetEventNoteItem::addAdditionalTargets()` manda
-        // para `users_id_owner`, e ele já sabe o que escreveu.
         if ($ok && $note_id > 0 && $users_id_owner !== $users_id_author) {
             self::notify($note_id, $fields);
         }
@@ -211,11 +178,7 @@ final class EventNotes
     }
 
     /**
-     * Dispara a notificação (ver `NotificationTargetEventNoteItem`), num
-     * `EventNoteItem` montado à mão com os campos já gravados — não é preciso
-     * reconsultar o banco, e o disparo não passa pelo ciclo de
-     * add()/update() de um `CommonDBTM` de verdade (direito por entidade,
-     * histórico…), que não fazem sentido para esta tabela simples.
+     * Dispara a notificação (ver `NotificationTargetEventNoteItem`), num `EventNoteItem` montado à mão com os campos já gravados.
      *
      * @param array<string, mixed> $fields
      */

@@ -1,19 +1,11 @@
 <?php
 
-/**
- * RefactoryTools
- * -----------------------------------------------------------------------------
- * Gestão de tarefas: validação de conclusão, hook de tarefas sequenciais e
- * endpoint AJAX para o modal de conclusão.
- *
- * Hook PRE_ITEM_UPDATE:  valida anexo obrigatório antes de concluir
- * Hook ITEM_UPDATE:      dispara criação de tarefa seguinte (sequência)
- */
+/** Gestão de tarefas: validação de conclusão, hook de tarefas sequenciais e endpoint AJAX para o modal de conclusão. */
 
-namespace GlpiPlugin\Refactorytools;
+namespace GlpiPlugin\Pellissariplus;
 
 use CommonITILTask;
-use Glpi\Application\View\TemplateRenderer;
+use GlpiPlugin\Pellissariplus\Service\TaskCardRenderer;
 use TicketTask;
 use ChangeTask;
 use ProblemTask;
@@ -22,32 +14,64 @@ use Change;
 use Problem;
 use Document_Item;
 use Session;
-use GlpiPlugin\Refactorytools\TaskCompletionTemplate;
+use RuleTicketCollection;
+use RuleChangeCollection;
+use RuleProblemCollection;
+use GlpiPlugin\Pellissariplus\TaskCompletionTemplate;
 
 final class TaskManager
 {
+    /** Estado "Informação" (Planning::INFO). */
+    public const STATE_INFO = 0;
+
     /** Estado "A fazer" (Planning::TODO). */
     public const STATE_TODO = 1;
 
     /** Estado "Concluída" (Planning::DONE). */
     public const STATE_DONE = 2;
 
-    /** Estado "Informação". */
-    public const STATE_INFO = 4;
+    /** Nº de tarefas que a última execução de regra de sequência criou. Serve para o fluxo de conclusão informar ao front se deve recarregar a timeline (a nova tarefa só aparece após recarregar). Resetado antes de cada update que pode disparar a sequência. */
+    public static int $lastSequenceCreated = 0;
 
     public static function getTaskTypes(): array
     {
         return [TicketTask::class, ChangeTask::class, ProblemTask::class];
     }
 
-    // -----------------------------------------------------------------
-    // Hooks
-    // -----------------------------------------------------------------
+    /** Chave estrangeira do item pai (chamado/mudança/problema) para um tipo de tarefa. */
+    public static function getParentForeignKey(string $itemtype): ?string
+    {
+        return match ($itemtype) {
+            TicketTask::class  => 'tickets_id',
+            ChangeTask::class  => 'changes_id',
+            ProblemTask::class => 'problems_id',
+            default            => null,
+        };
+    }
+
+    /**
+     * A tarefa está marcada como PENDENTE (motivo de pendência registrado)?
+     *
+     * @param TicketTask|ChangeTask|ProblemTask $task
+     */
+    public static function isPending($task): bool
+    {
+        return \PendingReason_Item::getForItem($task) !== false;
+    }
+
+    /**
+     * Pendência "somente a tarefa": o chamado não foi alterado. O core nunca preenche
+     * previous_status no registro de pendência de um item da timeline (só no do pai);
+     * o plugin grava ali o status do pai no momento da pendência para marcar este modo.
+     */
+    public static function isPendingTaskOnly($task): bool
+    {
+        $pending = \PendingReason_Item::getForItem($task);
+        return $pending !== false && $pending->fields['previous_status'] !== null;
+    }
 
     /**
      * Disparado em PRE_ITEM_UPDATE para cada tipo de tarefa.
-     * Rejeita a transição para "Concluída" se a categoria exige anexo e
-     * não há nenhum documento vinculado à tarefa.
      *
      * @param TicketTask|ChangeTask|ProblemTask $item
      */
@@ -74,12 +98,10 @@ final class TaskManager
             return;
         }
 
-        // Aceita se há arquivo chegando neste request
         if (!empty($item->input['_filename'])) {
             return;
         }
 
-        // Aceita se já há documento vinculado à tarefa
         global $DB;
         $count = (int) $DB->request([
             'COUNT'  => 'cpt',
@@ -95,7 +117,7 @@ final class TaskManager
         }
 
         Session::addMessageAfterRedirect(
-            htmlescape(__('This task category requires a file attachment to be concluded.', 'refactorytools')),
+            htmlescape(__('This task category requires a file attachment to be concluded.', 'pellissariplus')),
             false,
             ERROR
         );
@@ -104,96 +126,276 @@ final class TaskManager
 
     /**
      * Disparado em ITEM_UPDATE para cada tipo de tarefa.
-     * Se a tarefa acabou de ser concluída, verifica se há tarefas sequenciais
-     * configuradas e as cria automaticamente no mesmo item pai (Ticket/Change/Problem).
      *
      * @param TicketTask|ChangeTask|ProblemTask $item
      */
     public static function itemUpdated($item): void
     {
-        if (!isset($item->input['state'])) {
+        $oldvalues = $item->oldvalues ?? [];
+        if (!array_key_exists('state', $oldvalues)) {
+
             return;
         }
 
-        $new_state = (int) $item->input['state'];
-        $old_state = (int) ($item->fields['state'] ?? self::STATE_TODO);
+        $new_state = (int) ($item->fields['state'] ?? self::STATE_TODO);
+        $old_state = (int) $oldvalues['state'];
 
-        if ($new_state !== self::STATE_DONE || $old_state === self::STATE_DONE) {
+        if ($new_state === $old_state
+            || !in_array($new_state, [self::STATE_TODO, self::STATE_DONE], true)) {
             return;
         }
 
-        TaskSequence::triggerNext($item);
+        $parent_itemtype = match (get_class($item)) {
+            TicketTask::class  => 'Ticket',
+            ChangeTask::class  => 'Change',
+            ProblemTask::class => 'Problem',
+            default            => '',
+        };
+
+        if ($parent_itemtype === '') {
+            return;
+        }
+
+        self::processTaskSequenceRules($item, $parent_itemtype);
     }
 
-    // -----------------------------------------------------------------
-    // Completion via AJAX
-    // -----------------------------------------------------------------
+    /**
+     * Processa as regras de negócios do tipo pai (Ticket/Change/Problem) passando somente os campos pellissariplus_task_* como input, para que apenas regras com nossos critérios disparem.
+     *
+     * @param TicketTask|ChangeTask|ProblemTask $item
+     */
+    private static function processTaskSequenceRules($item, string $parent_itemtype): void
+    {
+        $collection = match ($parent_itemtype) {
+            'Ticket'  => new RuleTicketCollection(),
+            'Change'  => new RuleChangeCollection(),
+            'Problem' => new RuleProblemCollection(),
+            default   => null,
+        };
+
+        if ($collection === null) {
+            return;
+        }
+
+        $output = $collection->processAllRules(
+            [
+                'pellissariplus_task_status'   => (int) ($item->fields['state'] ?? self::STATE_TODO),
+                'pellissariplus_task_template' => (int) ($item->fields['tasktemplates_id'] ?? 0),
+                'pellissariplus_task_category' => (int) ($item->fields['taskcategories_id'] ?? 0),
+            ],
+            [],
+            ['task' => $item]
+        );
+
+        $templates = $output['_tasktemplates_id'] ?? [];
+        if (!is_array($templates)) {
+            $templates = [$templates];
+        }
+        foreach ($templates as $template_id) {
+            $template_id = (int) $template_id;
+            if ($template_id > 0) {
+                self::createNextTaskFromTemplate($item, $template_id);
+            }
+        }
+    }
 
     /**
-     * Conclui uma tarefa via AJAX: altera state → Done, registra actiontime e
-     * atualiza o conteúdo se uma nota foi fornecida.
+     * Cria a próxima tarefa a partir de um Modelo de tarefa (TaskTemplate) nativo, aplicando conteúdo, categoria e duração definidos no modelo.
      *
+     * @param TicketTask|ChangeTask|ProblemTask $source_task
+     */
+    public static function createNextTaskFromTemplate($source_task, int $template_id): void
+    {
+        $source_fk = match (get_class($source_task)) {
+            TicketTask::class  => 'tickets_id',
+            ChangeTask::class  => 'changes_id',
+            ProblemTask::class => 'problems_id',
+            default            => null,
+        };
+
+        if ($source_fk === null) {
+            return;
+        }
+
+        $parent_id = (int) ($source_task->fields[$source_fk] ?? 0);
+        if ($parent_id <= 0) {
+            return;
+        }
+
+        $template = new \TaskTemplate();
+        if (!$template->getFromDB($template_id)) {
+            return;
+        }
+
+        $content = (string) ($template->fields['content'] ?? '');
+        if (trim(strip_tags($content)) === '') {
+            $tpl_name = (string) ($template->fields['name'] ?? '');
+            $content  = $tpl_name !== ''
+                ? $tpl_name
+                : __('Task created automatically by a business rule', 'pellissariplus');
+        }
+
+        $input = [
+            $source_fk          => $parent_id,
+            'tasktemplates_id'  => $template_id,
+            'taskcategories_id' => (int) ($template->fields['taskcategories_id'] ?? 0),
+            'content'           => $content,
+            'actiontime'        => (int) ($template->fields['actiontime'] ?? 0),
+            'is_private'        => (int) ($template->fields['is_private'] ?? 0),
+            'state'             => self::STATE_TODO,
+            '_no_reopen'        => true,
+        ];
+
+        $target_itemtype = get_class($source_task);
+        $task   = new $target_itemtype();
+        $new_id = $task->add($input);
+
+        if ($new_id) {
+            self::$lastSequenceCreated++;
+        }
+
+        if (!$new_id) {
+            \Toolbox::logInFile(
+                'pellissariplus',
+                sprintf(
+                    "TaskManager: failed to create next task from template (source=%s id=%d, template=%d).\n",
+                    get_class($source_task),
+                    (int) ($source_task->fields['id'] ?? 0),
+                    $template_id
+                )
+            );
+        }
+    }
+
+    /**
+     * Conclui uma tarefa via AJAX: altera state → Done, registra actiontime e atualiza o conteúdo se uma nota foi fornecida.
+     *
+     * @param TicketTask|ChangeTask|ProblemTask|null $preloaded_task Tarefa já carregada pelo caller (evita query dupla).
      * @return array{success: bool, message: string, state?: int}
      */
-    public static function completeTask(string $itemtype, int $items_id, array $input, array $files = []): array
+    public static function completeTask(string $itemtype, int $items_id, array $input, array $files = [], $preloaded_task = null): array
     {
         if (!in_array($itemtype, self::getTaskTypes(), true)) {
             return ['success' => false, 'message' => 'Invalid item type.'];
         }
 
-        /** @var TicketTask $task */
-        $task = new $itemtype();
-        if (!$task->getFromDB($items_id)) {
-            return ['success' => false, 'message' => __('Task not found.', 'refactorytools')];
+        if ($preloaded_task !== null && $preloaded_task instanceof $itemtype) {
+            $task = $preloaded_task;
+        } else {
+            /** @var TicketTask $task */
+            $task = new $itemtype();
+            if (!$task->getFromDB($items_id)) {
+                return ['success' => false, 'message' => __('Task not found.', 'pellissariplus')];
+            }
         }
 
         if (!self::canUserComplete($task)) {
-            return ['success' => false, 'message' => __('Access denied.', 'refactorytools')];
+            return ['success' => false, 'message' => __('Access denied.', 'pellissariplus')];
+        }
+
+        $hours      = max(0, (int) ($input['hours']   ?? 0));
+        $minutes    = max(0, (int) ($input['minutes'] ?? 0));
+        $seconds    = $hours * 3600 + $minutes * 60;
+        $note       = trim((string) ($input['content'] ?? ''));
+        $attachment = $files['attachment'] ?? [];
+
+        $tpl_flags = self::resolveTemplateFlags($itemtype, $task);
+        if ($tpl_flags['require_note'] && $note === '') {
+            return ['success' => false, 'message' => __('The completion note is required.', 'pellissariplus')];
+        }
+        if ($tpl_flags['require_time'] && $seconds === 0) {
+            return ['success' => false, 'message' => __('Time spent is required.', 'pellissariplus')];
+        }
+        if ($tpl_flags['require_attachment'] && empty($attachment['tmp_name'])) {
+            global $DB;
+            $existing = (int) $DB->request([
+                'COUNT' => 'cpt',
+                'FROM'  => \Document_Item::getTable(),
+                'WHERE' => ['itemtype' => $itemtype, 'items_id' => $items_id],
+            ])->current()['cpt'];
+            if ($existing === 0) {
+                return ['success' => false, 'message' => __('An attachment is required.', 'pellissariplus')];
+            }
         }
 
         $update = ['id' => $items_id, 'state' => self::STATE_DONE];
-
-        $hours   = max(0, (int) ($input['hours']   ?? 0));
-        $minutes = max(0, (int) ($input['minutes'] ?? 0));
-        $seconds = $hours * 3600 + $minutes * 60;
         if ($seconds > 0) {
             $update['actiontime'] = $seconds;
         }
-
-        $note = trim((string) ($input['content'] ?? ''));
         if ($note !== '') {
-            $update['content'] = substr($note, 0, 10000);
+            // Mantém a descrição original e acrescenta a descrição da conclusão abaixo.
+            $original = (string) ($task->fields['content'] ?? '');
+            $block    = '<p><strong>' . htmlescape(__('Completion description', 'pellissariplus')) . ':</strong></p>'
+                . '<p>' . nl2br(htmlescape(mb_substr($note, 0, 10000))) . '</p>';
+            $update['content'] = trim($original) === '' ? $block : $original . '<hr>' . $block;
         }
 
-        // Campo `date` em tasks é a data de criação — não sobrescrever.
-        // Data de conclusão é registrada na nota ou futuramente em campo próprio.
+        if (!empty($attachment['tmp_name'])) {
+            self::attachFile($itemtype, $items_id, $attachment, $tpl_flags['_entities_id'] ?? 0);
+        }
+
+        self::$lastSequenceCreated = 0;
 
         if (!$task->update($update)) {
-            return ['success' => false, 'message' => __('Could not update the task.', 'refactorytools')];
-        }
-
-        // Anexo opcional — $files vem do chamador, sem acoplamento ao superglobal
-        $attachment = $files['attachment'] ?? [];
-        if (!empty($attachment['tmp_name'])) {
-            self::attachFile($itemtype, $items_id, $attachment);
+            return ['success' => false, 'message' => __('Could not update the task.', 'pellissariplus')];
         }
 
         $new_state = self::STATE_DONE;
         return [
             'success'       => true,
-            'message'       => __('Task completed.', 'refactorytools'),
+            'message'       => __('Task completed.', 'pellissariplus'),
             'state'         => $new_state,
             'state_label'   => self::getStateLabel($new_state),
             'state_class'   => self::getStateClass($new_state),
-            'reopen_label'  => __('Reopen', 'refactorytools'),
+            'state_icon'    => self::getStateIcon($new_state),
+            'reopen_label'  => __('Reopen', 'pellissariplus'),
+
+            'created_next'  => self::$lastSequenceCreated > 0,
+            'csrf_token'    => Session::getNewCSRFToken(),
         ];
     }
 
     /**
-     * Vincula um arquivo enviado via upload à tarefa usando o sistema de documentos do GLPI.
-     * Move o arquivo para GLPI_TMP_DIR antes de criar o Document, conforme a API do GLPI 11.
+     * Retorna os flags do template de conclusão para a entidade do item pai da tarefa.
+     *
+     * @param TicketTask|ChangeTask|ProblemTask $task
+     * @return array{require_note: bool, require_attachment: bool, require_time: bool, _entities_id: int}
      */
-    private static function attachFile(string $itemtype, int $items_id, array $file): void
+    private static function resolveTemplateFlags(string $itemtype, $task): array
+    {
+        static $cache = [];
+
+        $parent_map = [
+            TicketTask::class   => ['Ticket',  'tickets_id'],
+            ChangeTask::class   => ['Change',  'changes_id'],
+            ProblemTask::class  => ['Problem', 'problems_id'],
+        ];
+        $entities_id = 0;
+        $p = $parent_map[$itemtype] ?? null;
+        if ($p !== null) {
+            [$parent_class, $parent_fk] = $p;
+            $parent_id = (int) ($task->fields[$parent_fk] ?? 0);
+            $cache_key = $parent_class . ':' . $parent_id;
+            if (!isset($cache[$cache_key])) {
+                $parent_obj = new $parent_class();
+                $cache[$cache_key] = $parent_obj->getFromDB($parent_id)
+                    ? (int) $parent_obj->fields['entities_id']
+                    : 0;
+            }
+            $entities_id = $cache[$cache_key];
+        }
+
+        $flags = TaskCompletionTemplate::getForEntity($entities_id);
+        $flags['_entities_id'] = $entities_id;
+        return $flags;
+    }
+
+    /**
+     * Vincula um arquivo enviado via upload à tarefa usando o sistema de documentos do GLPI.
+     *
+     * @param int $entities_id Entidade do ticket/chamado pai (não a da sessão ativa).
+     */
+    private static function attachFile(string $itemtype, int $items_id, array $file, int $entities_id): void
     {
         if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
             return;
@@ -204,8 +406,7 @@ final class TaskManager
             $safe_name = 'attachment';
         }
 
-        // Document::add() exige que o arquivo já esteja em GLPI_TMP_DIR
-        $prefix   = uniqid('rt_', true);
+        $prefix   = bin2hex(random_bytes(8));
         $tmp_dest = GLPI_TMP_DIR . '/' . $prefix . '_' . $safe_name;
 
         if (!move_uploaded_file($file['tmp_name'], $tmp_dest)) {
@@ -214,10 +415,10 @@ final class TaskManager
 
         $doc = new \Document();
         $doc_id = $doc->add([
-            'name'               => htmlescape($safe_name),
+            'name'               => $safe_name,
             '_filename'          => [$prefix . '_' . $safe_name],
             '_prefix_filename'   => [$prefix . '_'],
-            'entities_id'        => $_SESSION['glpiactive_entity'] ?? 0,
+            'entities_id'        => $entities_id,
             'is_recursive'       => 0,
         ]);
 
@@ -231,14 +432,12 @@ final class TaskManager
             'documents_id' => $doc_id,
             'itemtype'     => $itemtype,
             'items_id'     => $items_id,
-            'entities_id'  => $_SESSION['glpiactive_entity'] ?? 0,
+            'entities_id'  => $entities_id,
         ]);
     }
 
     /**
-     * O usuário atual pode concluir / editar / excluir esta tarefa?
-     * Delega ao método canUpdate() nativo do GLPI — cobre técnico atribuído,
-     * responsável pelo item pai e perfis com permissão de edição de tarefas.
+     * O usuário atual pode concluir / editar / excluir esta tarefa? Delega ao método canUpdate() nativo do GLPI.
      *
      * @param TicketTask|ChangeTask|ProblemTask $task
      */
@@ -248,17 +447,11 @@ final class TaskManager
             return false;
         }
 
-        return (bool) $task->canUpdate();
+        return $task->canUpdateItem() || $task->canChangeState();
     }
-
-    // -----------------------------------------------------------------
-    // POST_SHOW_ITEM — injeção server-side de botões no card de tarefa
-    // -----------------------------------------------------------------
 
     /**
      * Disparado pelo hook POST_SHOW_ITEM para cada item da timeline.
-     * Renderiza os botões de ação (badge de estado + botão Concluir) diretamente
-     * no HTML gerado pelo GLPI, eliminando a necessidade de MutationObserver.
      *
      * @param array{item: object, options: array} $params
      */
@@ -282,8 +475,9 @@ final class TaskManager
         $itemtype     = get_class($item);
         $can_act      = self::canUserComplete($item);
 
-        // Tasks (TicketTask/ChangeTask/ProblemTask) não têm entities_id próprio.
-        // A entidade vem do item pai; fallback para sessão apenas se não encontrar.
+        static $parent_entity_cache = [];
+        static $entity_flags_cache  = [];
+
         $parent_map = [
             TicketTask::class   => ['Ticket',  'tickets_id'],
             ChangeTask::class   => ['Change',  'changes_id'],
@@ -293,100 +487,51 @@ final class TaskManager
         $p = $parent_map[get_class($item)] ?? null;
         if ($p !== null) {
             [$parent_class, $parent_fk] = $p;
-            $parent_id = (int) ($item->fields[$parent_fk] ?? 0);
-            if ($parent_id > 0) {
+            $parent_id  = (int) ($item->fields[$parent_fk] ?? 0);
+            $cache_key  = $parent_class . ':' . $parent_id;
+            if (!isset($parent_entity_cache[$cache_key])) {
                 $parent_obj = new $parent_class();
-                if ($parent_obj->getFromDB($parent_id)) {
-                    $entities_id = (int) $parent_obj->fields['entities_id'];
-                }
+                $parent_entity_cache[$cache_key] = ($parent_id > 0 && $parent_obj->getFromDB($parent_id))
+                    ? (int) $parent_obj->fields['entities_id']
+                    : 0;
             }
+            $entities_id = $parent_entity_cache[$cache_key];
         }
         if ($entities_id === 0) {
             $entities_id = (int) ($_SESSION['glpiactive_entity'] ?? 0);
         }
 
-        $tpl_flags      = TaskCompletionTemplate::getForEntity($entities_id);
+        if (!isset($entity_flags_cache[$entities_id])) {
+            $entity_flags_cache[$entities_id] = TaskCompletionTemplate::getForEntity($entities_id);
+        }
+        $tpl_flags = $entity_flags_cache[$entities_id];
         $req_note       = $tpl_flags['require_note']       ? 1 : 0;
         $req_attachment = $tpl_flags['require_attachment']  ? 1 : 0;
         $req_time       = $tpl_flags['require_time']        ? 1 : 0;
 
-        $state_label    = htmlescape(self::getStateLabel($state));
-        $state_class    = htmlescape(self::getStateClass($state));
-        $conclude_label = htmlescape(__('Conclude', 'refactorytools'));
-        $reopen_label   = htmlescape(__('Reopen', 'refactorytools'));
-        $edit_label     = htmlescape(__('Edit', 'refactorytools'));
-        $delete_label   = htmlescape(__('Delete', 'refactorytools'));
-
-        // Flags gravadas na div para o JS recriar o botão Concluir ao Reabrir
-        echo '<div class="rt-task-actions"'
-            . ' data-rt-req-note="' . $req_note . '"'
-            . ' data-rt-req-attachment="' . $req_attachment . '"'
-            . ' data-rt-req-time="' . $req_time . '">';
-
-        // 1. Badge de estado
-        echo '<span class="badge ' . $state_class . ' rt-task-badge">' . $state_label . '</span>';
-
-        if ($can_act) {
-            // 2. Concluir / Reabrir
-            if ($state !== self::STATE_DONE) {
-                echo '<button type="button"'
-                    . ' class="btn btn-sm btn-success rt-task-complete-btn"'
-                    . ' onclick="RtTaskActions.openModal(' . htmlescape(json_encode($itemtype)) . ', ' . $items_id . ', ' . $req_note . ', ' . $req_attachment . ', ' . $req_time . ')">'
-                    . '<i class="ti ti-circle-check me-1"></i>'
-                    . $conclude_label
-                    . '</button>';
-            } else {
-                echo '<button type="button"'
-                    . ' class="btn btn-sm btn-ghost-warning rt-task-reopen-btn"'
-                    . ' data-itemtype="' . htmlescape($itemtype) . '"'
-                    . ' data-items-id="' . $items_id . '">'
-                    . '<i class="ti ti-refresh me-1"></i>'
-                    . $reopen_label
-                    . '</button>';
-            }
-
-            // Separador
-            echo '<span class="rt-task-sep"></span>';
-
-            // 3. Lápis — JS injeta o botão Promover antes deste
-            echo '<button type="button"'
-                . ' class="btn btn-sm btn-ghost-secondary rt-task-edit-btn"'
-                . ' title="' . $edit_label . '">'
-                . '<i class="ti ti-pencil"></i>'
-                . '</button>';
-
-            // 4. Lixeira
-            $delete_confirm = htmlescape(__('Delete this task? This cannot be undone.', 'refactorytools'));
-            echo '<button type="button"'
-                . ' class="btn btn-sm btn-ghost-danger rt-task-delete-btn"'
-                . ' data-itemtype="' . htmlescape($itemtype) . '"'
-                . ' data-items-id="' . $items_id . '"'
-                . ' data-confirm="' . $delete_confirm . '"'
-                . ' title="' . $delete_label . '">'
-                . '<i class="ti ti-trash"></i>'
-                . '</button>';
-        }
-
-        echo '</div>';
-
-        // Renderiza o modal de conclusão uma única vez por página.
-        // Usa static para garantir que apenas a primeira tarefa o injeta.
-        static $modal_rendered = false;
-        if (!$modal_rendered) {
-            $modal_rendered = true;
-            TemplateRenderer::getInstance()->display('@refactorytools/task_complete_modal.html.twig', []);
-        }
+        $renderer = new TaskCardRenderer();
+        $renderer->renderActionBar($item, [
+            'state'          => $state,
+            'items_id'       => $items_id,
+            'it_attr'        => htmlescape($itemtype),
+            'can_act'        => $can_act,
+            'is_pending'     => self::isPending($item),
+            'pending_task_only' => self::isPendingTaskOnly($item),
+            'req_note'       => $req_note,
+            'req_attachment' => $req_attachment,
+            'req_time'       => $req_time,
+            'card_csrf'      => htmlescape(Session::getNewCSRFToken()),
+        ]);
+        $renderer->renderSharedModalsOnce();
     }
 
-    /**
-     * Rótulo de estado para exibição no badge.
-     */
+    /** Rótulo de estado para exibição no badge. */
     public static function getStateLabel(int $state): string
     {
         return match ($state) {
-            self::STATE_DONE => __('Done', 'refactorytools'),
-            self::STATE_INFO => __('Information', 'refactorytools'),
-            default          => __('To do', 'refactorytools'),
+            self::STATE_DONE => __('Done', 'pellissariplus'),
+            self::STATE_INFO => __('Information', 'pellissariplus'),
+            default          => __('To do', 'pellissariplus'),
         };
     }
 
@@ -394,8 +539,18 @@ final class TaskManager
     {
         return match ($state) {
             self::STATE_DONE => 'bg-success-lt text-success',
-            self::STATE_INFO => 'bg-info-lt text-info',
-            default          => 'bg-warning-lt text-warning',
+            self::STATE_INFO => 'bg-azure-lt text-azure',
+            default          => 'bg-orange-lt text-orange',
+        };
+    }
+
+    /** Ícone Tabler (HTML seguro, gerado pelo plugin) para o badge de estado. */
+    public static function getStateIcon(int $state): string
+    {
+        return match ($state) {
+            self::STATE_DONE => '<i class="ti ti-circle-check"></i> ',
+            self::STATE_INFO => '<i class="ti ti-info-circle"></i> ',
+            default          => '<i class="ti ti-clock"></i> ',
         };
     }
 }
