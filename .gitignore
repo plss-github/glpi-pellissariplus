@@ -19,7 +19,6 @@
 # Ferramentas, fontes de tradução, histórico de mudanças e automação
 # continuam no disco de quem desenvolve.
 /.claude/
-/.github/
 /tools/
 /CHANGELOG.md
 /composer.json
