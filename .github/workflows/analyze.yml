@@ -129,7 +129,7 @@ jobs:
               <UndefinedGlobalVariable errorLevel="suppress"/>
               <MissingFile errorLevel="suppress"/>
               <!-- Ruído sem relação com taint: classes Symfony do GLPI não carregadas,
-                   "global $DB" em arquivo de entrada e estilo (#[Override]) -->
+                   "global DB" em arquivo de entrada e estilo (#[Override]) -->
               <MissingDependency errorLevel="suppress"/>
               <InvalidThrow errorLevel="suppress"/>
               <InvalidGlobal errorLevel="suppress"/>
