@@ -1,0 +1,21 @@
+{# Aba "Níveis de serviço" do chamado: linha do tempo de SLA no datatable padrão do
+   GLPI (paginação + "linhas / página" pela preferência glpilist_limit, como o Histórico). #}
+<div class="pl-sla-timeline">
+    {{ include('components/datatable.html.twig', {
+        'is_tab': is_tab,
+        'nofilter': nofilter,
+        'nosort': nosort,
+        'start': start,
+        'limit': limit,
+        'total_number': total_number,
+        'filtered_number': filtered_number,
+        'href': href,
+        'columns': columns,
+        'formatters': formatters,
+        'entries': entries,
+        'super_header': {
+            'label': '<i class="ti ti-alarm me-2"></i>' ~ __('Service level timeline', 'pellissariplus')|e,
+            'is_raw': true
+        },
+    }, with_context = false) }}
+</div>

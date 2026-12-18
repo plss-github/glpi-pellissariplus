@@ -21,6 +21,9 @@ use GlpiPlugin\Pellissariplus\Right;
 use GlpiPlugin\Pellissariplus\Settings;
 use GlpiPlugin\Pellissariplus\Share;
 use GlpiPlugin\Pellissariplus\TaskCategoryConfig;
+use GlpiPlugin\Pellissariplus\GroupSla;
+use GlpiPlugin\Pellissariplus\Application\SlaPanelController;
+use GlpiPlugin\Pellissariplus\Service\SlaService;
 use GlpiPlugin\Pellissariplus\TaskCompletionTemplate;
 use GlpiPlugin\Pellissariplus\TaskManager;
 use GlpiPlugin\Pellissariplus\TaskState;
@@ -111,6 +114,7 @@ function plugin_pellissariplus_install(): bool
     EntityConfig::install($migration);
     CustomEventTypes::install($migration);
     TaskCategoryConfig::install($migration);
+    GroupSla::install($migration);
     TaskCompletionTemplate::install($migration);
     TaskState::install($migration);
     KbApproval::install($migration);
@@ -453,6 +457,7 @@ function plugin_pellissariplus_uninstall(): bool
     EntityConfig::uninstall();
     CustomEventTypes::uninstall();
     TaskCategoryConfig::uninstall();
+    GroupSla::uninstall();
     TaskCompletionTemplate::uninstall();
     TaskState::uninstall();
     KbApproval::uninstall();
@@ -728,8 +733,10 @@ function plugin_pellissariplus_kb_central(): void
         return;
     }
 
+    // O core emite este hook no Dashboard, na Visão pessoal, em outras abas do
+    // central e na home do helpdesk: o bloco só aparece na Visão pessoal.
     $me = (int) Session::getLoginUserID();
-    if ($me <= 0) {
+    if ($me <= 0 || !plugin_pellissariplus_in_personal_view()) {
         return;
     }
 
@@ -739,44 +746,97 @@ function plugin_pellissariplus_kb_central(): void
     }
 
     global $CFG_GLPI;
-    $root  = (string) ($CFG_GLPI['root_doc'] ?? '');
-    $count = count($pending);
+    $root      = (string) ($CFG_GLPI['root_doc'] ?? '');
+    $total     = count($pending);
+    $displayed = min(max(0, (int) ($_SESSION['glpidisplay_count_on_home'] ?? $total)), $total);
+    $color     = '#f59f00';
 
-    // Superheader no padrão nativo: rótulo à esquerda + contador à direita.
-    $title = '<span>' . htmlescape(__('Knowledge bases waiting for your approval', 'pellissariplus')) . '</span>'
-        . '<span class="badge bg-secondary text-secondary-fg float-end">' . (int) $count . '</span>';
+    // Mesmos parâmetros de Ticket::showCentralList (cards da visão pessoal):
+    // título com contador "X em Y" (Html::makeTitle) e colunas com cabeçalho.
+    $twig_params = [
+        'class'       => 'table table-borderless table-striped table-hover card-table',
+        'header_rows' => [[[
+            'colspan' => 4,
+            'content' => Html::makeTitle(__('Knowledge bases waiting for your approval', 'pellissariplus'), $displayed, $total),
+        ]]],
+        'rows'        => [],
+    ];
 
-    $header_rows = [[
-        htmlescape(__('Knowledge base', 'pellissariplus')),
-        ['content' => htmlescape(__('Pending changes', 'pellissariplus')), 'style' => 'text-align:end'],
-    ]];
-
-    $rows = [];
-    foreach ($pending as $p) {
-        $url = $root . '/front/knowbaseitem.form.php?id=' . (int) $p['knowbaseitems_id']
-            . '&forcetab=' . urlencode('GlpiPlugin\\Pellissariplus\\KbApproval$1');
-        $n = (int) ($p['count'] ?? 0);
-        $rows[] = [
-            'values' => [
-                '<a href="' . htmlescape($url) . '">' . htmlescape((string) $p['kb_name']) . '</a>',
-                ['content' => '<span class="badge bg-orange-lt">' . $n . '</span>', 'style' => 'text-align:end'],
-            ],
+    if ($displayed > 0) {
+        $twig_params['header_rows'][] = [
+            ['content' => __('ID'), 'style' => 'width: 75px'],
+            ['content' => __('Proposed by', 'pellissariplus'), 'style' => 'width: 20%'],
+            ['content' => __('Pending changes', 'pellissariplus'), 'style' => 'width: 20%'],
+            __('Knowledge base', 'pellissariplus'),
         ];
+
+        foreach (array_slice($pending, 0, $displayed) as $p) {
+            $kb_id = (int) $p['knowbaseitems_id'];
+            $url   = $root . '/front/knowbaseitem.form.php?id=' . $kb_id
+                . '&forcetab=' . urlencode('GlpiPlugin\\Pellissariplus\\KbApproval$1');
+
+            $authors = [];
+            foreach ($p['users_ids'] as $uid) {
+                $authors[] = '<i class="fs-4 ti ti-user text-muted me-1"></i>' . htmlescape(getUserName((int) $uid));
+            }
+
+            $n    = (int) $p['count'];
+            $date = (string) $p['last_date'];
+            $info = sprintf(_n('%d change', '%d changes', $n, 'pellissariplus'), $n);
+            if ($date !== '') {
+                $info = sprintf(__('%1$s (%2$s)'), $info, Html::convDateTime($date));
+            }
+
+            $twig_params['rows'][] = ['values' => [
+                ['content' => "<div class='badge_block' style='border-color: $color'><span style='background: $color'></span>&nbsp;"
+                    . htmlescape(sprintf(__('%1$s: %2$s'), __('ID'), $kb_id)) . '</div>'],
+                implode('<br>', $authors),
+                htmlescape($info),
+                '<a href="' . htmlescape($url) . '"><span class="b">' . htmlescape((string) $p['kb_name']) . '</span></a>',
+            ]];
+        }
     }
 
-    // Usa o MESMO template dos blocos nativos da visão pessoal (ex.: "Seus chamados
-    // para aprovar"), garantindo CSS idêntico. Só embrulhamos num .card (que, na grade
-    // nativa, vem do card do widget) e numa linha da tabela central.
-    $table = \Glpi\Application\View\TemplateRenderer::getInstance()->render('central/lists/table.html.twig', [
-        'title'       => $title,
-        'add_link'    => '',
-        'header_rows' => $header_rows,
-        'rows'        => $rows,
-    ]);
+    $table = \Glpi\Application\View\TemplateRenderer::getInstance()->render('components/table.html.twig', $twig_params);
 
-    echo '<tr class="tab_bg_1"><td class="p-0">';
-    echo '<div class="card mb-3">' . $table . '</div>';
+    // O hook é emitido numa <table> acima da grade; o card é movido para dentro da
+    // grade (masonry) como primeiro item, igual aos cards nativos.
+    echo '<tr class="pl-kb-central-row"><td class="p-0">';
+    echo '<div class="card pl-kb-central-card"><div class="card-body p-0">' . $table . '</div></div>';
     echo '</td></tr>';
+    echo <<<'JS'
+<script>
+$(function () {
+    $('.pl-kb-central-card').each(function () {
+        const card = $(this);
+        const row  = card.closest('tr');
+        const grid = row.closest('table').nextAll('[id^="home-dashboard"]').first().find('.masonry_grid').first();
+        if (!grid.length) {
+            return;
+        }
+        const item = $('<div class="grid-item col-xl-6"></div>').append(card);
+        grid.prepend(item);
+        row.remove();
+        const msnry = window['msnry_' + grid.prop('id')];
+        if (msnry) {
+            msnry.reloadItems();
+            msnry.layout();
+        }
+    });
+});
+</script>
+JS;
+}
+
+/** True quando o hook DISPLAY_CENTRAL está sendo emitido pela aba "Visão pessoal" (Central::showMyView). */
+function plugin_pellissariplus_in_personal_view(): bool
+{
+    foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+        if (($frame['function'] ?? '') === 'showMyView' && is_a($frame['class'] ?? '', \Central::class, true)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -787,11 +847,52 @@ function plugin_pellissariplus_kb_central(): void
 function plugin_pellissariplus_post_item_form(array $params): void
 {
     $item = $params['item'] ?? null;
-    if (!($item instanceof \TaskCategory)) {
+    if ($item instanceof \TaskCategory) {
+        TaskCategoryConfig::showFormField((int) $item->getID());
         return;
     }
 
-    TaskCategoryConfig::showFormField((int) $item->getID());
+    if ($item instanceof \Group && SlaService::isEnabled()) {
+        GroupSla::showFormField($item);
+    }
+}
+
+/** ITEM_ADD / PRE_ITEM_UPDATE de Group — persiste o SLA do grupo lido dos campos injetados por `plugin_pellissariplus_post_item_form()`. PRE_ITEM_UPDATE (e não ITEM_UPDATE) porque o core não dispara item_update quando nenhuma coluna do próprio grupo mudou. */
+function plugin_pellissariplus_group_sla_save(\Group $item): void
+{
+    if (!is_array($item->input)
+        || (!isset($item->input['_pellissariplus_slas_id_tto']) && !isset($item->input['_pellissariplus_slas_id_ttr']))) {
+        return;
+    }
+
+    $id = (int) ($item->fields['id'] ?? $item->input['id'] ?? 0);
+    if ($id <= 0) {
+        return;
+    }
+
+    GroupSla::saveForGroup($id, [
+        'slas_id_tto' => (int) ($item->input['_pellissariplus_slas_id_tto'] ?? 0),
+        'slas_id_ttr' => (int) ($item->input['_pellissariplus_slas_id_ttr'] ?? 0),
+    ]);
+}
+
+/** ITEM_PURGE de Group — remove a configuração de SLA do grupo. */
+function plugin_pellissariplus_group_purge(\Group $item): void
+{
+    GroupSla::deleteForGroup((int) $item->getID());
+}
+
+/**
+ * PRE_ITIL_INFO_SECTION — painel "Prazos de SLA" no topo do painel lateral do chamado.
+ *
+ * @param array{item?: object} $params
+ */
+function plugin_pellissariplus_pre_itil_info_section(array $params): void
+{
+    $item = $params['item'] ?? null;
+    if ($item instanceof \Ticket) {
+        SlaPanelController::render($item);
+    }
 }
 
 /** ITEM_ADD / ITEM_UPDATE de TaskCategory — persiste a regra de anexo obrigatório lida do campo injetado por `plugin_pellissariplus_post_item_form()`. Só grava quando o campo veio no input (o formulário do plugin o inclui); uma criação por API que não o envie mantém o default (não exigir). */
@@ -822,6 +923,31 @@ function plugin_pellissariplus_taskcategory_save(TaskCategory $item): void
  */
 function plugin_pellissariplus_getAddSearchOptionsNew($itemtype)
 {
+    if ($itemtype === \Group::class) {
+        $sla_option = static function (int $id, string $field, string $name): array {
+            return [
+                'id'            => $id,
+                'table'         => \SLA::getTable(),
+                'field'         => 'name',
+                'linkfield'     => $field,
+                'name'          => $name,
+                'datatype'      => 'dropdown',
+                'massiveaction' => false,
+                'joinparams'    => [
+                    'beforejoin' => [
+                        'table'      => GroupSla::TABLE,
+                        'joinparams' => ['jointype' => 'child'],
+                    ],
+                ],
+            ];
+        };
+
+        return [
+            $sla_option(9710, 'slas_id_tto', __('Group SLA - time to own', 'pellissariplus')),
+            $sla_option(9711, 'slas_id_ttr', __('Group SLA - time to resolve', 'pellissariplus')),
+        ];
+    }
+
     if ($itemtype !== \TaskCategory::class) {
         return [];
     }

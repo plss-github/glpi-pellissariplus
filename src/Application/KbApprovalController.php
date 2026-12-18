@@ -70,8 +70,13 @@ final class KbApprovalController
             ];
         }
 
-        $history = [];
-        foreach (KbApproval::getHistory($knowbaseitems_id) as $row) {
+        // Histórico de decisões no datatable padrão do GLPI (paginação + "linhas / página"
+        // pela preferência glpilist_limit, como o Histórico nativo).
+        $start         = max(0, (int) ($_GET['start'] ?? 0));
+        $limit         = max(1, (int) ($_SESSION['glpilist_limit'] ?? 15));
+        $history_total = KbApproval::countHistory($knowbaseitems_id);
+        $history       = [];
+        foreach (KbApproval::getHistory($knowbaseitems_id, $start, $limit) as $row) {
             if ((string) ($row['kind'] ?? KbApproval::KIND_CONTENT) === KbApproval::KIND_TARGET) {
                 $is_add = (string) $row['target_action'] === KbApproval::TARGET_ADD;
                 $what = ($is_add ? __('Add target', 'pellissariplus') : __('Remove target', 'pellissariplus'))
@@ -79,13 +84,16 @@ final class KbApprovalController
             } else {
                 $what = __('Content change', 'pellissariplus');
             }
+            $approved  = (int) $row['status'] === KbApproval::STATUS_APPROVED;
             $history[] = [
-                'author'    => self::userName((int) $row['users_id']),
-                'decider'   => self::userName((int) $row['users_id_decision']),
-                'approved'  => (int) $row['status'] === KbApproval::STATUS_APPROVED,
-                'comment'   => (string) $row['decision_comment'],
-                'date'      => (string) $row['date_decision'],
-                'what'      => $what,
+                'what'     => $what,
+                'author'   => self::userName((int) $row['users_id']),
+                'decision' => $approved
+                    ? '<span class="badge bg-green-lt"><i class="ti ti-check me-1"></i>' . htmlescape(__('Approved', 'pellissariplus')) . '</span>'
+                    : '<span class="badge bg-red-lt"><i class="ti ti-x me-1"></i>' . htmlescape(__('Rejected', 'pellissariplus')) . '</span>',
+                'decider'  => self::userName((int) $row['users_id_decision']),
+                'comment'  => (string) $row['decision_comment'],
+                'date'     => \Html::convDateTime((string) $row['date_decision']),
             ];
         }
 
@@ -100,6 +108,26 @@ final class KbApprovalController
             'pending'         => $pending_vm,
             'pending_targets' => $pending_targets,
             'history'         => $history,
+            'history_table'   => [
+                'is_tab'          => true,
+                'nofilter'        => true,
+                'nosort'          => true,
+                'start'           => $start,
+                'limit'           => $limit,
+                'total_number'    => $history_total,
+                'filtered_number' => $history_total,
+                'href'            => \KnowbaseItem::getFormURLWithID($knowbaseitems_id),
+                'columns'         => [
+                    'what'     => __('Change', 'pellissariplus'),
+                    'author'   => __('Author', 'pellissariplus'),
+                    'decision' => __('Decision', 'pellissariplus'),
+                    'decider'  => __('By', 'pellissariplus'),
+                    'comment'  => __('Feedback', 'pellissariplus'),
+                    'date'     => __('Date', 'pellissariplus'),
+                ],
+                'formatters'      => ['decision' => 'raw_html'],
+                'entries'         => $history,
+            ],
             'post_url'       => ($GLOBALS['CFG_GLPI']['root_doc'] ?? '') . '/plugins/pellissariplus/front/kb_approval.php',
             'csrf'           => Session::getNewCSRFToken(),
         ];

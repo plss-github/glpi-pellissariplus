@@ -32,6 +32,19 @@ conhecimento.
 - **Sequência de tarefas**: ao concluir, regras podem criar a próxima tarefa a
   partir de um modelo.
 
+## SLA
+
+- **Painel "Prazos de SLA"** no chamado: atendimento e solução com barra de
+  progresso e situação (**no prazo**, **atenção**, **estourado**, **pausado**,
+  **cumprido**), tempo restante e prazo. Atualiza sozinho a cada minuto.
+- **SLA no escalonamento**: ao escalonar o chamado para outro grupo, o SLA definido
+  pelas regras de negócio (por grupo, categoria, prioridade…) passa a contar a partir
+  do escalonamento, e não da abertura. Cada grupo pode ainda ter um SLA de reserva.
+- Pendente **pausa** o prazo de solução e, ao retomar, o prazo é estendido pelo
+  tempo pendente, também depois de um escalonamento.
+- Aba **Níveis de serviço** no chamado com a linha do tempo dos SLAs: quando foi
+  aplicado, escalonado, pausado, retomado, cumprido ou estourado.
+
 ## Base de conhecimento
 
 - **Aprovação de alterações**: cada base pode ter aprovadores. Mudanças de quem

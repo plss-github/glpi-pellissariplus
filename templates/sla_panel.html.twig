@@ -1,0 +1,58 @@
+{# Painel "Prazos de SLA" — topo do painel lateral do chamado (PRE_ITIL_INFO_SECTION).
+   Mesmo formato de acordeão das seções nativas, em versão compacta. Também é a
+   resposta da atualização periódica (ajax/sla_panel.php): o JS troca corpo e resumo. #}
+{% macro body(rows, group) %}
+    {% if group %}
+        <div class="pl-sla-group" title="{{ group.full_name }}">
+            <i class="ti ti-users-group"></i>
+            <span class="fw-semibold text-truncate">{{ group.name }}</span>
+            <span class="pl-sla-group-since {{ group.escalated ? 'text-azure' : 'text-muted' }}">
+                {% if group.escalated %}<i class="ti ti-arrow-big-up-lines"></i>{% endif %}{{ group.since }}
+            </span>
+        </div>
+    {% endif %}
+    {% if rows is empty %}
+        <div class="text-muted small"><i class="ti ti-info-circle me-1"></i>{{ __('No SLA applied to this ticket.', 'pellissariplus') }}</div>
+    {% endif %}
+    {% for row in rows %}
+        <div class="pl-sla-row pl-sla-{{ row.state }}" data-pl-sla-type="{{ row.type }}">
+            <div class="pl-sla-head">
+                <span class="pl-sla-title" title="{{ row.sla_name }}"><i class="{{ row.icon }}"></i>{{ row.title }}</span>
+                <span class="badge bg-{{ row.color }}-lt text-{{ row.color }} pl-sla-badge">
+                    {% if row.state == 'paused' %}<i class="ti ti-player-pause"></i>{% elseif row.state == 'late' %}<i class="ti ti-alarm"></i>{% elseif row.state starts with 'met' %}<i class="ti ti-check"></i>{% endif %}{{ row.state_label }}
+                </span>
+            </div>
+            <div class="progress pl-sla-progress" role="progressbar" aria-label="{{ row.title }}"
+                 aria-valuenow="{{ row.pct }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar bg-{{ row.color }}{{ row.state == 'paused' ? ' progress-bar-striped' : '' }}" style="width: {{ row.pct }}%"></div>
+            </div>
+            <div class="pl-sla-foot">
+                <span class="text-{{ row.color }} text-truncate" title="{{ row.detail }}">{{ row.detail }}</span>
+                {% if row.extended %}<span class="text-muted" title="{{ row.extended_title }}">{{ row.extended }}</span>{% endif %}
+                <span class="text-muted ms-auto text-nowrap" title="{{ __('Deadline', 'pellissariplus') }}">{{ row.deadline }}</span>
+            </div>
+        </div>
+    {% endfor %}
+{% endmacro %}
+
+<section class="accordion-item pl-sla" aria-label="{{ __('SLA deadlines', 'pellissariplus') }}"
+         data-pl-sla-refresh="{{ refresh_url }}">
+    <div class="accordion-header" id="heading-pl-sla">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                data-bs-target="#pl-sla-body" aria-expanded="true" aria-controls="pl-sla-body">
+            <i class="ti ti-stopwatch item-icon"></i>
+            {# mesma estrutura do cabeçalho nativo "Chamado" (ícone + status-recall + título),
+               para o título ficar exatamente na mesma coluna #}
+            <span class="status-recall"></span>
+            <span class="item-title">{{ __('SLA deadlines', 'pellissariplus') }}</span>
+            {% if summary %}
+                <span class="badge bg-{{ summary.color }}-lt text-{{ summary.color }} ms-2 pl-sla-summary">{{ summary.label }}</span>
+            {% endif %}
+        </button>
+    </div>
+    <section id="pl-sla-body" class="accordion-collapse collapse show" aria-labelledby="heading-pl-sla">
+        <div class="accordion-body pl-sla-body">
+            {{ _self.body(rows, group) }}
+        </div>
+    </section>
+</section>

@@ -27,6 +27,7 @@
    11. Reuniões: convidados no popover do compromisso
    12. Módulo de tarefas: barra de ações do card
    13. Módulo de tarefas: modal de conclusão e popovers (pendência/planejar)
+   14. SLA: painel "Prazos de SLA" no chamado
    ========================================================================= */
 
 /* =========================================================================
@@ -1926,4 +1927,113 @@
     background: var(--tblr-red, #d63939) !important;
     border-radius: 50% !important;
     opacity: 1;
+}
+
+/* =========================================================================
+   14. SLA: painel "Prazos de SLA" no topo do painel lateral do chamado.
+   Compacto e alinhado às seções nativas: o corpo usa o mesmo recuo horizontal
+   do botão do acordeão (--tblr-accordion-btn-padding-x), e cada prazo ocupa
+   título, barra fina e uma linha de rodapé. Cores de estado vêm das classes do
+   Tabler aplicadas no template.
+   ========================================================================= */
+.pl-sla .pl-sla-summary {
+    font-weight: 600;
+}
+
+.pl-sla .pl-sla-body {
+    padding: 0 var(--tblr-accordion-btn-padding-x, 1.25rem) .75rem;
+    font-size: .8125rem;
+}
+
+.pl-sla-group {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+    margin-bottom: .5rem;
+    color: var(--pl-muted);
+}
+
+.pl-sla-group .fw-semibold {
+    color: var(--pl-text);
+    min-width: 0;
+}
+
+.pl-sla-group-since {
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: .75rem;
+}
+
+.pl-sla-row + .pl-sla-row {
+    margin-top: .5rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--pl-border);
+}
+
+.pl-sla-head,
+.pl-sla-foot {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+}
+
+.pl-sla-title {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pl-sla-title .ti,
+.pl-sla-group .ti {
+    color: var(--pl-muted);
+    margin-right: .3rem;
+}
+
+.pl-sla-head .pl-sla-badge {
+    margin-left: auto;
+    font-size: .7rem;
+}
+
+.pl-sla-badge .ti {
+    margin-right: .2rem;
+}
+
+.pl-sla-progress {
+    height: .25rem;
+    margin: .3rem 0;
+    background: var(--pl-surface-soft);
+}
+
+.pl-sla-foot {
+    font-size: .75rem;
+}
+
+.pl-sla-foot .text-truncate {
+    min-width: 0;
+}
+
+/* Prazo estourado: realce na borda esquerda para chamar atenção sem poluir. */
+.pl-sla-row.pl-sla-late {
+    border-left: 3px solid var(--pl-danger);
+    padding-left: .5rem;
+}
+
+/* Painel lateral recolhido (90px): o resumo não cabe, igual ao título nativo. */
+#itil-object-container.right-collapsed .pl-sla .pl-sla-summary {
+    display: none;
+}
+
+/* Com o painel do plugin no chamado, a seção nativa "Níveis de serviços" sai da
+   tela (os prazos ficam no painel e a linha do tempo na aba "Níveis de serviço").
+   Só quando o painel existe: na abertura do chamado ou com o módulo desligado a
+   seção nativa continua. Os campos seguem no formulário (apenas ocultos), então o
+   salvar do chamado não muda nada nos SLAs. */
+#itil-data:has(.pl-sla) .accordion-item:has(> #service-levels-heading) {
+    display: none !important;
+}
+
+/* Pausado (Pendente): barra listrada parada, sem animação. */
+.pl-sla-row.pl-sla-paused .progress-bar {
+    opacity: .7;
 }

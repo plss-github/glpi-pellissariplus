@@ -19,10 +19,12 @@ use GlpiPlugin\Pellissariplus\PluginConfig;
 use GlpiPlugin\Pellissariplus\ProfileRights;
 use GlpiPlugin\Pellissariplus\ReservationMenu;
 use GlpiPlugin\Pellissariplus\Share;
+use GlpiPlugin\Pellissariplus\SlaTimeline;
 use GlpiPlugin\Pellissariplus\TaskCompletionTemplate;
 use GlpiPlugin\Pellissariplus\TaskManager;
+use GlpiPlugin\Pellissariplus\Service\SlaService;
 
-define('PLUGIN_PELLISSARIPLUS_VERSION', '2.1.0');
+define('PLUGIN_PELLISSARIPLUS_VERSION', '2.2.0');
 
 define('PLUGIN_PELLISSARIPLUS_MIN_GLPI', '11.0.0');
 define('PLUGIN_PELLISSARIPLUS_MAX_GLPI', '12.1.0');
@@ -61,6 +63,10 @@ function plugin_init_pellissariplus(): void
         $PLUGIN_HOOKS[Hooks::DISPLAY_CENTRAL]['pellissariplus'] = 'plugin_pellissariplus_kb_central';
     }
 
+    if (SlaService::isEnabled()) {
+        Plugin::registerClass(SlaTimeline::class, ['addtabon' => Ticket::class]);
+    }
+
     $PLUGIN_HOOKS[Hooks::REDEFINE_MENUS]['pellissariplus'] = 'plugin_pellissariplus_redefine_menus';
 
     $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['pellissariplus'] = 'front/config.form.php';
@@ -73,6 +79,9 @@ function plugin_init_pellissariplus(): void
         TicketValidation::class  => 'plugin_pellissariplus_validation_answered',
         ChangeValidation::class  => 'plugin_pellissariplus_validation_answered',
         ProblemValidation::class => 'plugin_pellissariplus_validation_answered',
+        Group::class             => 'plugin_pellissariplus_group_sla_save',
+        Group_Ticket::class      => [SlaService::class, 'onGroupLinked'],
+        Ticket::class            => [SlaService::class, 'onTicketAdded'],
     ];
     $PLUGIN_HOOKS[Hooks::ITEM_UPDATE]['pellissariplus'] = [
         Reservation::class       => 'plugin_pellissariplus_reservation_update',
@@ -82,12 +91,17 @@ function plugin_init_pellissariplus(): void
         TicketValidation::class  => 'plugin_pellissariplus_validation_answered',
         ChangeValidation::class  => 'plugin_pellissariplus_validation_answered',
         ProblemValidation::class => 'plugin_pellissariplus_validation_answered',
+        Ticket::class            => [SlaService::class, 'onTicketUpdated'],
     ];
 
     $PLUGIN_HOOKS[Hooks::POST_ITEM_FORM]['pellissariplus'] = 'plugin_pellissariplus_post_item_form';
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['pellissariplus'] = [
         Reservation::class => 'plugin_pellissariplus_reservation_purge',
+        Ticket::class      => [SlaService::class, 'onTicketPurged'],
+        Group::class       => 'plugin_pellissariplus_group_purge',
     ];
+
+    $PLUGIN_HOOKS[Hooks::PRE_ITIL_INFO_SECTION]['pellissariplus'] = 'plugin_pellissariplus_pre_itil_info_section';
 
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_ADD]['pellissariplus'] = [
         Reservation::class           => 'plugin_pellissariplus_reservation_pre_add',
@@ -95,6 +109,7 @@ function plugin_init_pellissariplus(): void
         Group_KnowbaseItem::class    => 'plugin_pellissariplus_kb_target_pre_add',
         KnowbaseItem_Profile::class  => 'plugin_pellissariplus_kb_target_pre_add',
         Entity_KnowbaseItem::class   => 'plugin_pellissariplus_kb_target_pre_add',
+        SlaLevel_Ticket::class       => [SlaService::class, 'onLevelPreAdd'],
     ];
 
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_PURGE]['pellissariplus'] = [
@@ -111,6 +126,7 @@ function plugin_init_pellissariplus(): void
 
         TaskCategory::class  => 'plugin_pellissariplus_taskcategory_save',
         KnowbaseItem::class  => 'plugin_pellissariplus_kb_pre_update',
+        Group::class         => 'plugin_pellissariplus_group_sla_save',
     ];
 
     $PLUGIN_HOOKS[Hooks::POST_SHOW_ITEM]['pellissariplus'] = 'plugin_pellissariplus_post_show_item';

@@ -69,6 +69,8 @@ final class Settings
             'reservation_report_groups' => '',
 
             'kb_approval_enabled' => '0',
+
+            'sla_enabled' => '0',
         ];
     }
 

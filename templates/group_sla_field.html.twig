@@ -1,0 +1,48 @@
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{# Campos injetados no formulário nativo do Grupo (POST_ITEM_FORM): SLA que o
+   grupo assume ao receber um chamado. Macro padrão do GLPI (dropdownField) para
+   herdar o mesmo layout/CSS dos demais campos. #}
+<div class="row">
+    {{ fields.smallTitle(__('Group SLA', 'pellissariplus'), 'ti ti-stopwatch') }}
+
+    <div class="col-12 mb-2">
+        <div class="form-hint">
+            <i class="ti ti-info-circle me-1"></i>{{ __('Optional. The SLA of the ticket comes from the ticket business rules (criteria such as technician group, category, priority); this SLA is only used when no rule defined one. When the ticket is escalated to another group, the deadline restarts from the escalation.', 'pellissariplus') }}
+        </div>
+    </div>
+
+    {{ fields.dropdownField(
+        'SLA',
+        '_pellissariplus_slas_id_tto',
+        slas_id_tto,
+        __('Time to own (TTO)', 'pellissariplus'),
+        {
+            'condition': {'type': tto_type},
+            'entity': entity,
+            'entity_sons': true,
+            'full_width': true,
+            'add_field_html':
+                '<div class="form-hint mt-1">'
+                ~ __('Used if no business rule defined the time to own and the ticket has not been taken into account yet.', 'pellissariplus')
+                ~ '</div>'
+        }
+    ) }}
+
+    {{ fields.dropdownField(
+        'SLA',
+        '_pellissariplus_slas_id_ttr',
+        slas_id_ttr,
+        __('Time to resolve (TTR)', 'pellissariplus'),
+        {
+            'condition': {'type': ttr_type},
+            'entity': entity,
+            'entity_sons': true,
+            'full_width': true,
+            'add_field_html':
+                '<div class="form-hint mt-1">'
+                ~ __('Used if no business rule defined the time to resolve.', 'pellissariplus')
+                ~ '</div>'
+        }
+    ) }}
+</div>

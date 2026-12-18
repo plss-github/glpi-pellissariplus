@@ -68,6 +68,11 @@ class PluginConfig extends CommonGLPI
                 'title'       => __('Knowledge base approval', 'pellissariplus'),
                 'description' => __('Lets each knowledge base have approvers (on its "Approval" tab): changes by non-approvers are held for review before becoming the new version.', 'pellissariplus'),
             ],
+            'sla_enabled' => [
+                'icon'        => 'ti ti-stopwatch',
+                'title'       => __('SLA by group', 'pellissariplus'),
+                'description' => __('Shows the ticket SLA deadlines visually (on time, attention, breached, paused, met) with a timeline tab. When a ticket is escalated to another group, the SLA defined by the business rules (or the group SLA) restarts from the escalation.', 'pellissariplus'),
+            ],
         ];
     }
 

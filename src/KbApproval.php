@@ -279,11 +279,11 @@ class KbApproval extends CommonGLPI
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function getHistory(int $knowbaseitems_id): array
+    public static function getHistory(int $knowbaseitems_id, int $start = 0, int $limit = 50): array
     {
         global $DB;
 
-        if ($knowbaseitems_id <= 0 || !$DB->tableExists(self::TABLE_PROPOSALS)) {
+        if ($knowbaseitems_id <= 0 || $limit <= 0 || !$DB->tableExists(self::TABLE_PROPOSALS)) {
             return [];
         }
 
@@ -292,11 +292,28 @@ class KbApproval extends CommonGLPI
             'FROM'  => self::TABLE_PROPOSALS,
             'WHERE' => ['knowbaseitems_id' => $knowbaseitems_id, 'status' => ['<>', self::STATUS_PENDING]],
             'ORDER' => 'id DESC',
-            'LIMIT' => 50,
+            'START' => max(0, $start),
+            'LIMIT' => $limit,
         ]) as $row) {
             $out[] = $row;
         }
         return $out;
+    }
+
+    /** Total de decisões (aprovadas/rejeitadas) de uma base — para a paginação do histórico. */
+    public static function countHistory(int $knowbaseitems_id): int
+    {
+        global $DB;
+
+        if ($knowbaseitems_id <= 0 || !$DB->tableExists(self::TABLE_PROPOSALS)) {
+            return 0;
+        }
+
+        return (int) ($DB->request([
+            'COUNT' => 'cpt',
+            'FROM'  => self::TABLE_PROPOSALS,
+            'WHERE' => ['knowbaseitems_id' => $knowbaseitems_id, 'status' => ['<>', self::STATUS_PENDING]],
+        ])->current()['cpt'] ?? 0);
     }
 
     /**
@@ -337,17 +354,26 @@ class KbApproval extends CommonGLPI
             return [];
         }
 
-        // Conta as propostas pendentes só dessas bases.
-        $counts = [];
+        // Conta as propostas pendentes só dessas bases (mais recentes primeiro),
+        // guardando quem propôs e a data da última proposta de cada base.
+        $counts  = [];
+        $authors = [];
+        $last    = [];
         foreach ($DB->request([
             'FROM'  => self::TABLE_PROPOSALS,
             'WHERE' => [
                 'status'           => self::STATUS_PENDING,
                 'knowbaseitems_id' => array_keys($my_kb_ids),
             ],
+            'ORDER' => ['date_creation DESC', 'id DESC'],
         ]) as $row) {
             $kb_id = (int) $row['knowbaseitems_id'];
             $counts[$kb_id] = ($counts[$kb_id] ?? 0) + 1;
+            $last[$kb_id] ??= (string) ($row['date_creation'] ?? '');
+            $uid = (int) $row['users_id'];
+            if ($uid > 0) {
+                $authors[$kb_id][$uid] = true;
+            }
         }
 
         $out = [];
@@ -358,6 +384,8 @@ class KbApproval extends CommonGLPI
                 'knowbaseitems_id' => $kb_id,
                 'kb_name'          => $name,
                 'count'            => $count,
+                'users_ids'        => array_keys($authors[$kb_id] ?? []),
+                'last_date'        => $last[$kb_id],
             ];
         }
 

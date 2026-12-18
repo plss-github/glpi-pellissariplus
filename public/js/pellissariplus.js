@@ -3493,3 +3493,70 @@ var RtTaskActions = (function () {
     setTimeout(scan, 600);
     setTimeout(scan, 1500);
 }());
+
+/* =========================================================================
+ * Pellissari Plus — painel "Prazos de SLA" no chamado
+ *
+ * O servidor calcula os prazos com o calendário do SLA (horário útil), então o
+ * navegador não faz contagem própria: a cada minuto, com a aba visível, busca o
+ * painel já renderizado (ajax/sla_panel.php) e troca o corpo e o resumo do cabeçalho.
+ * ========================================================================= */
+(function () {
+    'use strict';
+
+    var INTERVAL = 60000;
+
+    function refresh() {
+        if (document.hidden) { return; }
+        document.querySelectorAll('[data-pl-sla-refresh]').forEach(function (panel) {
+            var body = panel.querySelector('.pl-sla-body');
+            var url  = panel.getAttribute('data-pl-sla-refresh');
+            if (!body || !url) { return; }
+            fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.ok ? r.text() : null; })
+                .then(function (html) {
+                    if (html === null || html.trim() === '') { return; }
+                    var tpl = document.createElement('template');
+                    tpl.innerHTML = html;
+                    var newBody = tpl.content.querySelector('.pl-sla-body');
+                    if (!newBody) { return; }
+                    body.innerHTML = newBody.innerHTML;
+                    // Resumo do cabeçalho (pior situação) acompanha o corpo.
+                    var oldSummary = panel.querySelector('.pl-sla-summary');
+                    var newSummary = tpl.content.querySelector('.pl-sla-summary');
+                    var title      = panel.querySelector('.accordion-button .item-title');
+                    if (oldSummary && newSummary) {
+                        oldSummary.replaceWith(newSummary);
+                    } else if (oldSummary) {
+                        oldSummary.remove();
+                    } else if (newSummary && title) {
+                        title.after(newSummary);
+                    }
+                })
+                .catch(function () { /* mantém o último estado em caso de falha de rede */ });
+        });
+    }
+
+    setInterval(refresh, INTERVAL);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); } });
+
+    // O GLPI acrescenta as abas de plugins depois de todas as nativas (defineAllTabs
+    // é final, sem gancho de ordem). A aba "Níveis de serviço" deve vir logo antes
+    // do "Histórico": move o <li> dela na barra de abas do chamado.
+    function moveSlaTab() {
+        var ours = document.querySelector('a.nav-link[data-glpi-ajax-content*="SlaTimeline"]');
+        var log  = document.querySelector('a.nav-link[data-glpi-ajax-content*="_glpi_tab=Log%241"]');
+        if (!ours || !log) { return; }
+        var ourLi = ours.closest('li');
+        var logLi = log.closest('li');
+        if (ourLi && logLi && ourLi !== logLi && ourLi.parentNode === logLi.parentNode
+            && logLi.previousElementSibling !== ourLi) {
+            logLi.parentNode.insertBefore(ourLi, logLi);
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', moveSlaTab);
+    } else {
+        moveSlaTab();
+    }
+}());
