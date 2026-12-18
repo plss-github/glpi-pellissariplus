@@ -45,17 +45,6 @@ class EntityConfig extends CommonGLPI
 
     public static function showForEntity(int $entities_id): void
     {
-        if (isset($_POST['_refactory_entity_update'])) {
-            self::saveForEntity($entities_id, $_POST);
-            Session::addMessageAfterRedirect(
-                htmlescape(__('Configuration saved.', 'pellissariplus')),
-                false,
-                INFO
-            );
-            Html::back();
-            return;
-        }
-
         $current       = self::loadForEntity($entities_id);
         $parent_values = self::resolveParentValues($entities_id);
         $template_id   = self::getTaskCompletionTemplateId($entities_id);
@@ -195,14 +184,11 @@ class EntityConfig extends CommonGLPI
             return false;
         }
 
-        $DB->doQuery(
-            'INSERT INTO `' . self::TABLE . '`
-                (`entities_id`, `task_completion_templates_id`)
-             VALUES (' . $entities_id . ', ' . $template_id . ')
-             ON DUPLICATE KEY UPDATE `task_completion_templates_id` = VALUES(`task_completion_templates_id`)'
+        return (bool) $DB->updateOrInsert(
+            self::TABLE,
+            ['task_completion_templates_id' => $template_id],
+            ['entities_id' => $entities_id]
         );
-
-        return $DB->errno() === 0;
     }
 
     /** Retorna o task_completion_templates_id definido para uma entidade (sem herança). */
@@ -265,13 +251,9 @@ class EntityConfig extends CommonGLPI
             $row['task_completion_templates_id'] = (int) ($input['task_completion_templates_id'] ?? 0);
         }
 
-        $cols    = implode(', ', array_map(static fn($k) => "`$k`", array_keys($row)));
-        $vals    = implode(', ', array_map(static fn($v) => $v === null ? 'NULL' : (int) $v, $row));
-        $updates = implode(', ', array_map(
-            static fn($k) => "`$k` = VALUES(`$k`)",
-            array_filter(array_keys($row), static fn($k) => $k !== 'entities_id')
-        ));
-        $DB->doQuery("INSERT INTO `" . self::TABLE . "` ($cols) VALUES ($vals) ON DUPLICATE KEY UPDATE $updates");
+        $values = $row;
+        unset($values['entities_id']);
+        $DB->updateOrInsert(self::TABLE, $values, ['entities_id' => $entities_id]);
     }
 
     public static function install(\Migration $migration): void

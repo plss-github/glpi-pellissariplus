@@ -29,6 +29,13 @@ if ($categories_id <= 0) {
     exit;
 }
 
+$category = new TaskCategory();
+if (!$category->getFromDB($categories_id) || !$category->canUpdateItem()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Access denied.']);
+    exit;
+}
+
 TaskCategoryConfig::saveForCategory($categories_id, [
     'require_attachment_on_complete' => (int) ($_POST['require_attachment_on_complete'] ?? 0),
 ]);

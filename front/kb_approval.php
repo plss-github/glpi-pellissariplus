@@ -16,6 +16,12 @@ if ($action === 'save_approvers') {
         Html::back();
         return;
     }
+    $kb = new KnowbaseItem();
+    if ($kb_id <= 0 || !$kb->getFromDB($kb_id) || !$kb->canUpdateItem()) {
+        Session::addMessageAfterRedirect(htmlescape(__('You are not allowed to decide this change.', 'pellissariplus')), false, ERROR);
+        Html::back();
+        return;
+    }
     $users  = $_POST['approver_users'] ?? [];
     $groups = $_POST['approver_groups'] ?? [];
     KbApprovalService::saveApprovers(

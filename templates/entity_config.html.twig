@@ -1,9 +1,10 @@
 
 
 <div class="card">
-    <form method="post">
+    <form method="post" action="{{ root_doc }}/plugins/pellissariplus/front/entityconfig.form.php">
         <input type="hidden" name="_glpi_csrf_token" value="{{ csrf }}">
         <input type="hidden" name="_refactory_entity_update" value="1">
+        <input type="hidden" name="entities_id" value="{{ entities_id }}">
 
         <div class="card-header">
             <h3 class="card-title d-flex align-items-center gap-2">

@@ -142,8 +142,11 @@ function plugin_init_pellissariplus(): void
         ['fullcalendar']
     )));
 
-    $PLUGIN_HOOKS[Hooks::ADD_CSS]['pellissariplus']        = plugin_pellissariplus_asset_stamp('css/pellissariplus.css');
-    $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['pellissariplus'] = plugin_pellissariplus_asset_stamp('js/pellissariplus.js');
+    // Os assets só interessam a quem está logado (não carrega na tela de login).
+    if (Session::getLoginUserID()) {
+        $PLUGIN_HOOKS[Hooks::ADD_CSS]['pellissariplus']        = plugin_pellissariplus_asset_stamp('css/pellissariplus.css');
+        $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['pellissariplus'] = plugin_pellissariplus_asset_stamp('js/pellissariplus.js');
+    }
 }
 
 /** Caminho de um asset do plugin (relativo a public/) com carimbo de conteúdo. */

@@ -130,18 +130,18 @@ function plugin_pellissariplus_install(): bool
     if ($DB->tableExists('glpi_crontasks')) {
         $DB->update(
             'glpi_crontasks',
-            ['itemtype' => 'pellissariplus'],
+            ['itemtype' => ReservationHistoryCron::class],
             ['itemtype' => 'refactorytools']
         );
 
         $DB->update(
             'glpi_crontasks',
-            ['itemtype' => 'pellissariplus'],
+            ['itemtype' => ReservationHistoryCron::class],
             ['itemtype' => 'refactory']
         );
     }
 
-    CronTask::Register('pellissariplus', 'clearhistory', DAY_TIMESTAMP, [
+    CronTask::Register(ReservationHistoryCron::class, 'clearhistory', DAY_TIMESTAMP, [
         'comment' => '',
         'mode'    => CronTask::MODE_INTERNAL,
     ]);
@@ -201,6 +201,8 @@ function plugin_pellissariplus_install(): bool
     plugin_pellissariplus_seed_kb_notifications();
 
     plugin_pellissariplus_check_reservation_integrity();
+
+    Settings::flushCache();
 
     return true;
 }
@@ -470,11 +472,37 @@ function plugin_pellissariplus_uninstall(): bool
         $DB->dropTable('glpi_plugin_pellissariplus_tasksequences');
     }
 
+    CronTask::unregister('pellissariplus');
+    plugin_pellissariplus_purge_notifications();
+
     ProfileRight::deleteProfileRights([Right::NAME]);
 
     Settings::purge();
 
     return true;
+}
+
+/** Remove notificações, modelos, traduções e alvos semeados pelo plugin (itemtypes EventNoteItem e KbProposalItem). */
+function plugin_pellissariplus_purge_notifications(): void
+{
+    /** @var \DBmysql $DB */
+    global $DB;
+
+    $itemtypes = [EventNoteItem::class, KbProposalItem::class];
+
+    foreach ($DB->request(['SELECT' => ['id'], 'FROM' => Notification::getTable(), 'WHERE' => ['itemtype' => $itemtypes]]) as $row) {
+        $id = (int) $row['id'];
+        $DB->delete('glpi_notificationtargets', ['notifications_id' => $id]);
+        $DB->delete('glpi_notifications_notificationtemplates', ['notifications_id' => $id]);
+        $DB->delete(Notification::getTable(), ['id' => $id]);
+    }
+
+    foreach ($DB->request(['SELECT' => ['id'], 'FROM' => NotificationTemplate::getTable(), 'WHERE' => ['itemtype' => $itemtypes]]) as $row) {
+        $id = (int) $row['id'];
+        $DB->delete('glpi_notificationtemplatetranslations', ['notificationtemplates_id' => $id]);
+        $DB->delete('glpi_notifications_notificationtemplates', ['notificationtemplates_id' => $id]);
+        $DB->delete(NotificationTemplate::getTable(), ['id' => $id]);
+    }
 }
 
 /** Cria as 3 categorias de evento (`PlanningEventCategory`) que distinguem Evento Interno, Viagem e Reunião de um Evento Externo genérico — ver `EventTypes`. Rodado a cada instalação/atualização (`plugin_pellissariplus_install` roda nos dois casos), por isso é preciso não duplicar numa reinstalação: cada categoria só é criada se a configuração ainda não guarda um ID válido para ela. */

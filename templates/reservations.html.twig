@@ -328,10 +328,10 @@
             var $item    = $('#pellissariplus-res-item');
             var $hint    = $('#pellissariplus-res-availability-hint');
             var labels = {
-                choose_type: {{ __('Choose an asset type', 'pellissariplus')|json_encode|raw }},
-                choose_item: {{ __('Choose an item', 'pellissariplus')|json_encode|raw }},
-                fill_dates:  {{ __('Fill in the dates above first', 'pellissariplus')|json_encode|raw }},
-                no_items:    {{ __('Nothing is free for this period.', 'pellissariplus')|json_encode|raw }}
+                choose_type: {{ __('Choose an asset type', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                choose_item: {{ __('Choose an item', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                fill_dates:  {{ __('Fill in the dates above first', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                no_items:    {{ __('Nothing is free for this period.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}
             };
             var availableItems = [];
             var fetchToken = 0;
@@ -421,7 +421,7 @@
 
                 var token = ++fetchToken;
 
-                $.getJSON({{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_availability.php')|json_encode|raw }}, {
+                $.getJSON({{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_availability.php')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}, {
                     begin: begin,
                     end: end
                 }).done(function (data) {
@@ -482,31 +482,31 @@
 <script>
     $(function () {
         GlpiRefactory.init({
-            root_doc: {{ root_doc|json_encode|raw }},
-            events_url: {{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_events.php')|json_encode|raw }},
+            root_doc: {{ root_doc|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+            events_url: {{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_events.php')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
             me: {{ me }},
-            default_mode: {{ default_mode|json_encode|raw }},
+            default_mode: {{ default_mode|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
             // O eixo desta tela é o item reservável, não a pessoa.
             actor_param: 'itemtypes',
-            resource_prefix: {{ constant('GlpiPlugin\\Pellissariplus\\ReservationView::RESOURCE_PREFIX')|json_encode|raw }},
+            resource_prefix: {{ constant('GlpiPlugin\\Pellissariplus\\ReservationView::RESOURCE_PREFIX')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
             // Faixas aqui são itens, não pessoas: não existe reatribuir uma
             // reserva arrastando de uma faixa para outra.
             resource_itemtype: null,
             labels: {
-                no_actor: {{ __('Select at least one asset type in the sidebar.', 'pellissariplus')|json_encode|raw }},
-                no_event: {{ __('No reservation in this period.', 'pellissariplus')|json_encode|raw }},
-                person: {{ __('Item', 'pellissariplus')|json_encode|raw }},
-                allday: {{ __('All day', 'pellissariplus')|json_encode|raw }},
-                col_when: {{ __('When', 'pellissariplus')|json_encode|raw }},
-                col_who: {{ __('Item', 'pellissariplus')|json_encode|raw }},
-                col_type: {{ __('Note', 'pellissariplus')|json_encode|raw }},
-                col_subject: {{ __('Reserved by', 'pellissariplus')|json_encode|raw }},
-                col_state: {{ __('Status', 'pellissariplus')|json_encode|raw }},
-                edit_item: {{ __('Edit', 'pellissariplus')|json_encode|raw }},
-                cancel_item: {{ __('Cancel reservation', 'pellissariplus')|json_encode|raw }},
-                confirm_cancel_item: {{ __('Cancel this reservation? This cannot be undone.', 'pellissariplus')|json_encode|raw }},
-                item_cancelled: {{ __('Reservation cancelled.', 'pellissariplus')|json_encode|raw }},
-                cancel_item_failed: {{ __('Could not cancel this reservation.', 'pellissariplus')|json_encode|raw }}
+                no_actor: {{ __('Select at least one asset type in the sidebar.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                no_event: {{ __('No reservation in this period.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                person: {{ __('Item', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                allday: {{ __('All day', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_when: {{ __('When', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_who: {{ __('Item', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_type: {{ __('Note', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_subject: {{ __('Reserved by', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_state: {{ __('Status', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                edit_item: {{ __('Edit', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel_item: {{ __('Cancel reservation', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                confirm_cancel_item: {{ __('Cancel this reservation? This cannot be undone.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                item_cancelled: {{ __('Reservation cancelled.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel_item_failed: {{ __('Could not cancel this reservation.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}
             }
         });
     });

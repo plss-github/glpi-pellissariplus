@@ -56,11 +56,10 @@ class TaskCategoryConfig extends CommonGLPI
 
         $val = (int) ($config['require_attachment_on_complete'] ?? 0);
 
-        $DB->doQuery(
-            'INSERT INTO `' . self::TABLE . '`
-                (`taskcategories_id`, `require_attachment_on_complete`)
-             VALUES (' . (int) $taskcategories_id . ', ' . $val . ')
-             ON DUPLICATE KEY UPDATE `require_attachment_on_complete` = VALUES(`require_attachment_on_complete`)'
+        $DB->updateOrInsert(
+            self::TABLE,
+            ['require_attachment_on_complete' => $val],
+            ['taskcategories_id' => $taskcategories_id]
         );
     }
 

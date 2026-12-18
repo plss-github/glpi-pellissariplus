@@ -400,14 +400,14 @@
                 });
             }
 
-            var LINKABLE_WITH_RESERVATION = {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::LINKABLE_WITH_RESERVATION')|json_encode|raw }};
-            var SHAREABLE_KINDS = {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::SHAREABLE')|json_encode|raw }};
+            var LINKABLE_WITH_RESERVATION = {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::LINKABLE_WITH_RESERVATION')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
+            var SHAREABLE_KINDS = {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::SHAREABLE')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }};
 
             function toggleRrule() {
                 // "Lembrete" é a única opção sem coluna de recorrência no
                 // banco — some com o bloco nesse caso, em vez de deixá-lo
                 // visível prometendo algo que o envio ignoraria.
-                $rrule.prop('hidden', $kindSelect.val() === {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::REMINDER')|json_encode|raw }});
+                $rrule.prop('hidden', $kindSelect.val() === {{ constant('GlpiPlugin\\Pellissariplus\\EventTypes::REMINDER')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
 
                 // "Reserva vinculada" só faz sentido para Visita/Viagem.
                 $visitReservation.prop('hidden', LINKABLE_WITH_RESERVATION.indexOf($kindSelect.val()) === -1);
@@ -443,7 +443,7 @@
                     return;
                 }
 
-                $.getJSON({{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_availability.php')|json_encode|raw }}, {
+                $.getJSON({{ (root_doc ~ '/plugins/pellissariplus/ajax/reservation_availability.php')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}, {
                     begin: begin,
                     end: end
                 }).done(function (data) {
@@ -452,7 +452,7 @@
                     var typeOpts = (data.types || []).map(function (t) {
                         return { value: t.itemtype, text: t.label + ' (' + t.count + ')' };
                     });
-                    setNewResOptions($newResType, typeOpts, {{ __('Choose an asset type', 'pellissariplus')|json_encode|raw }});
+                    setNewResOptions($newResType, typeOpts, {{ __('Choose an asset type', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
                     applyNewResTypeFilter();
                 });
             }
@@ -462,7 +462,7 @@
                 var opts = newResAvailableItems
                     .filter(function (it) { return !type || it.itemtype === type; })
                     .map(function (it) { return { value: it.id, text: it.type_name + ' — ' + it.name }; });
-                setNewResOptions($newResItem, opts, {{ __('Choose an item', 'pellissariplus')|json_encode|raw }});
+                setNewResOptions($newResItem, opts, {{ __('Choose an item', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }});
             }
 
             $('#pellissariplus-event-begin, #pellissariplus-event-end').on('change', refreshNewResAvailability);
@@ -474,57 +474,57 @@
 <script>
     $(function () {
         GlpiRefactory.init({
-            root_doc: {{ root_doc|json_encode|raw }},
-            events_url: {{ (root_doc ~ '/plugins/pellissariplus/ajax/events.php')|json_encode|raw }},
+            root_doc: {{ root_doc|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+            events_url: {{ (root_doc ~ '/plugins/pellissariplus/ajax/events.php')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
             me: {{ me }},
-            default_mode: {{ default_mode|json_encode|raw }},
-            kanban_state_order: {{ kanban_state_order|json_encode|raw }},
-            group_id: {{ selected_group_id|default(0)|json_encode|raw }},
+            default_mode: {{ default_mode|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+            kanban_state_order: {{ kanban_state_order|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+            group_id: {{ selected_group_id|default(0)|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
             labels: {
-                busy: {{ __('Busy', 'pellissariplus')|json_encode|raw }},
-                no_actor: {{ __('Select at least one schedule in the sidebar.', 'pellissariplus')|json_encode|raw }},
-                no_event: {{ __('No events in this period.', 'pellissariplus')|json_encode|raw }},
-                person: {{ __('Person', 'pellissariplus')|json_encode|raw }},
-                allday: {{ __('All day', 'pellissariplus')|json_encode|raw }},
-                state_info: {{ __('Information', 'pellissariplus')|json_encode|raw }},
-                state_todo: {{ __('To do', 'pellissariplus')|json_encode|raw }},
-                state_done: {{ __('Done', 'pellissariplus')|json_encode|raw }},
-                col_when: {{ __('When', 'pellissariplus')|json_encode|raw }},
-                col_who: {{ __('Person', 'pellissariplus')|json_encode|raw }},
-                col_type: {{ __('Type', 'pellissariplus')|json_encode|raw }},
-                col_subject: {{ __('Event', 'pellissariplus')|json_encode|raw }},
-                col_state: {{ __('Status', 'pellissariplus')|json_encode|raw }},
-                saved: {{ __('Schedule updated.', 'pellissariplus')|json_encode|raw }},
-                save_denied: {{ __('You are not allowed to move this event.', 'pellissariplus')|json_encode|raw }},
-                save_failed: {{ __('Could not save the new time.', 'pellissariplus')|json_encode|raw }},
-                manager_note: {{ __('Manager note', 'pellissariplus')|json_encode|raw }},
-                own_note: {{ __('Note', 'pellissariplus')|json_encode|raw }},
-                note_by: {{ __('By', 'pellissariplus')|json_encode|raw }},
-                ticket_duration: {{ __('Total time on this ticket', 'pellissariplus')|json_encode|raw }},
-                linked_reservation: {{ __('Linked reservation', 'pellissariplus')|json_encode|raw }},
-                guests: {{ __('Attendees', 'pellissariplus')|json_encode|raw }},
-                mandatory: {{ __('Required', 'pellissariplus')|json_encode|raw }},
-                optional: {{ __('Optional', 'pellissariplus')|json_encode|raw }},
-                declined_by: {{ __('Declined by', 'pellissariplus')|json_encode|raw }},
-                conflict_for: {{ __('Has another commitment at this time', 'pellissariplus')|json_encode|raw }},
-                accept: {{ __('Accept', 'pellissariplus')|json_encode|raw }},
-                decline: {{ __("Can't attend", 'pellissariplus')|json_encode|raw }},
-                response_saved: {{ __('Response saved.', 'pellissariplus')|json_encode|raw }},
-                response_failed: {{ __('Could not save your response.', 'pellissariplus')|json_encode|raw }},
-                add_note: {{ __('Add a note', 'pellissariplus')|json_encode|raw }},
-                edit_note: {{ __('Edit note', 'pellissariplus')|json_encode|raw }},
-                note_saved: {{ __('Note saved.', 'pellissariplus')|json_encode|raw }},
-                save: {{ __('Save', 'pellissariplus')|json_encode|raw }},
-                cancel: {{ __('Cancel', 'pellissariplus')|json_encode|raw }},
-                edit_item: {{ __('Edit', 'pellissariplus')|json_encode|raw }},
-                cancel_item: {{ __('Cancel appointment', 'pellissariplus')|json_encode|raw }},
-                confirm_cancel_item: {{ __('Cancel this appointment? This cannot be undone.', 'pellissariplus')|json_encode|raw }},
-                item_cancelled: {{ __('Appointment cancelled.', 'pellissariplus')|json_encode|raw }},
-                cancel_item_failed: {{ __('Could not cancel this appointment.', 'pellissariplus')|json_encode|raw }},
-                cancel_occurrence: {{ __('Cancel this day', 'pellissariplus')|json_encode|raw }},
-                cancel_series: {{ __('Cancel entire series', 'pellissariplus')|json_encode|raw }},
-                confirm_cancel_occurrence: {{ __('Cancel just this day? The rest of the series stays. This cannot be undone.', 'pellissariplus')|json_encode|raw }},
-                occurrence_cancelled: {{ __('That day was cancelled.', 'pellissariplus')|json_encode|raw }}
+                busy: {{ __('Busy', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                no_actor: {{ __('Select at least one schedule in the sidebar.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                no_event: {{ __('No events in this period.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                person: {{ __('Person', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                allday: {{ __('All day', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                state_info: {{ __('Information', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                state_todo: {{ __('To do', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                state_done: {{ __('Done', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_when: {{ __('When', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_who: {{ __('Person', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_type: {{ __('Type', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_subject: {{ __('Event', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                col_state: {{ __('Status', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                saved: {{ __('Schedule updated.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                save_denied: {{ __('You are not allowed to move this event.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                save_failed: {{ __('Could not save the new time.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                manager_note: {{ __('Manager note', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                own_note: {{ __('Note', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                note_by: {{ __('By', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                ticket_duration: {{ __('Total time on this ticket', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                linked_reservation: {{ __('Linked reservation', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                guests: {{ __('Attendees', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                mandatory: {{ __('Required', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                optional: {{ __('Optional', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                declined_by: {{ __('Declined by', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                conflict_for: {{ __('Has another commitment at this time', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                accept: {{ __('Accept', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                decline: {{ __("Can't attend", 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                response_saved: {{ __('Response saved.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                response_failed: {{ __('Could not save your response.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                add_note: {{ __('Add a note', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                edit_note: {{ __('Edit note', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                note_saved: {{ __('Note saved.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                save: {{ __('Save', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel: {{ __('Cancel', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                edit_item: {{ __('Edit', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel_item: {{ __('Cancel appointment', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                confirm_cancel_item: {{ __('Cancel this appointment? This cannot be undone.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                item_cancelled: {{ __('Appointment cancelled.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel_item_failed: {{ __('Could not cancel this appointment.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel_occurrence: {{ __('Cancel this day', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                cancel_series: {{ __('Cancel entire series', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                confirm_cancel_occurrence: {{ __('Cancel just this day? The rest of the series stays. This cannot be undone.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }},
+                occurrence_cancelled: {{ __('That day was cancelled.', 'pellissariplus')|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))|raw }}
             }
         });
     });

@@ -12,6 +12,8 @@ final class Settings
     public const CONTEXT = 'plugin:pellissariplus';
 
     /** Cache por requisição do mapa completo de configuração. */
+    private const CACHE_KEY = 'pellissariplus_settings';
+
     private static ?array $cache = null;
 
     /** Nível de detalhe: vê título, descrição e link do item. */
@@ -295,10 +297,43 @@ final class Settings
             return self::$cache;
         }
 
+        /** @var \Psr\SimpleCache\CacheInterface|null $GLPI_CACHE */
+        global $GLPI_CACHE;
+
+        try {
+            $cached = $GLPI_CACHE?->get(self::CACHE_KEY);
+            if (is_array($cached)) {
+                return self::$cache = $cached;
+            }
+        } catch (\Throwable $e) {
+            // cache indisponível: segue para o banco
+        }
+
         $defaults = self::getDefaults();
         $stored   = Config::getConfigurationValues(self::CONTEXT, array_keys($defaults));
+        $all      = array_merge($defaults, $stored);
 
-        return self::$cache = array_merge($defaults, $stored);
+        try {
+            $GLPI_CACHE?->set(self::CACHE_KEY, $all);
+        } catch (\Throwable $e) {
+            // sem cache persistente: vale só nesta requisição
+        }
+
+        return self::$cache = $all;
+    }
+
+    /** Descarta o cache da configuração (por requisição e persistente). */
+    public static function flushCache(): void
+    {
+        /** @var \Psr\SimpleCache\CacheInterface|null $GLPI_CACHE */
+        global $GLPI_CACHE;
+
+        self::$cache = null;
+        try {
+            $GLPI_CACHE?->delete(self::CACHE_KEY);
+        } catch (\Throwable $e) {
+            // ignora
+        }
     }
 
     /**
@@ -309,7 +344,7 @@ final class Settings
     private static function writeConfig(array $values): void
     {
         Config::setConfigurationValues(self::CONTEXT, $values);
-        self::$cache = null;
+        self::flushCache();
     }
 
     public static function get(string $key): string
@@ -404,7 +439,7 @@ final class Settings
         Config::deleteConfigurationValues(self::CONTEXT, array_keys(self::getDefaults()));
 
         Config::deleteConfigurationValues(self::CONTEXT, ['migration_history_visible_1_0_7_done']);
-        self::$cache = null;
+        self::flushCache();
     }
 
     /**

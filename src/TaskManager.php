@@ -21,6 +21,9 @@ use GlpiPlugin\Pellissariplus\TaskCompletionTemplate;
 
 final class TaskManager
 {
+    /** Tamanho máximo do anexo de conclusão (bytes). */
+    private const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
     /** Estado "Informação" (Planning::INFO). */
     public const STATE_INFO = 0;
 
@@ -331,14 +334,25 @@ final class TaskManager
             $update['content'] = trim($original) === '' ? $block : $original . '<hr>' . $block;
         }
 
-        if (!empty($attachment['tmp_name'])) {
-            self::attachFile($itemtype, $items_id, $attachment, $tpl_flags['_entities_id'] ?? 0);
+        $has_attachment = !empty($attachment['tmp_name']);
+        if ($has_attachment) {
+            if (!\Document::canCreate() || !\Document_Item::canCreate()) {
+                return ['success' => false, 'message' => __('Access denied.', 'pellissariplus')];
+            }
+            if ((int) ($attachment['size'] ?? 0) > self::MAX_ATTACHMENT_BYTES) {
+                return ['success' => false, 'message' => __('The attachment is too large.', 'pellissariplus')];
+            }
         }
 
         self::$lastSequenceCreated = 0;
 
         if (!$task->update($update)) {
             return ['success' => false, 'message' => __('Could not update the task.', 'pellissariplus')];
+        }
+
+        // O anexo só é gravado depois do update bem-sucedido (evita documento órfão).
+        if ($has_attachment) {
+            self::attachFile($itemtype, $items_id, $attachment, $tpl_flags['_entities_id'] ?? 0);
         }
 
         $new_state = self::STATE_DONE;
@@ -456,7 +470,7 @@ final class TaskManager
             return false;
         }
 
-        return $task->canUpdateItem() || $task->canChangeState();
+        return $task->canUpdateItem() || (method_exists($task, 'canChangeState') && $task->canChangeState());
     }
 
     /**

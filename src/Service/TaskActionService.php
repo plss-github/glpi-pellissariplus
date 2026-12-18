@@ -100,7 +100,8 @@ final class TaskActionService
      */
     public function delete($task): array
     {
-        if (!$task->canUpdateItem()) {
+        // canDeleteItem() de tarefa ITIL só reflete o direito de editar o chamado pai; o direito de excluir é o PURGE.
+        if (!$task->canPurgeItem()) {
             return ['success' => false, 'http' => 403, 'message' => 'Access denied.'];
         }
         $ok = $task->delete(['id' => (int) $task->fields['id']]);
