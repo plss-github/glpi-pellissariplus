@@ -6,6 +6,8 @@ use Glpi\Exception\Http\AccessDeniedHttpException;
 use GlpiPlugin\Pellissariplus\ReservationMenu;
 use GlpiPlugin\Pellissariplus\ReservationView;
 
+Session::checkLoginUser();
+
 if (!ReservationView::canView()) {
 
     throw new AccessDeniedHttpException();

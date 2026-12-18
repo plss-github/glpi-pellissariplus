@@ -5,6 +5,8 @@
 use GlpiPlugin\Pellissariplus\ReservationView;
 use GlpiPlugin\Pellissariplus\Service\ReservationService;
 
+Session::checkLoginUser();
+
 if (!ReservationView::canReserve()) {
     http_response_code(403);
     return;

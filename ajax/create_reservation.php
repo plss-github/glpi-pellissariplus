@@ -4,6 +4,8 @@
 
 use GlpiPlugin\Pellissariplus\Service\ReservationService;
 
+Session::checkLoginUser();
+
 $result = ReservationService::create($_POST);
 
 if ($result['message'] !== '') {
