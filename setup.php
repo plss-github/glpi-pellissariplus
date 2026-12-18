@@ -84,6 +84,8 @@ function plugin_init_pellissariplus(): void
         Ticket::class            => [SlaService::class, 'onTicketAdded'],
         ITILFollowup::class      => [SlaService::class, 'onTicketActivity'],
         TicketTask::class        => [SlaService::class, 'onTicketActivity'],
+        // GLPI 12 (no 11 a classe não existe e o hook nunca dispara)
+        'Item_Ola'               => [SlaService::class, 'onOlaAdded'],
     ];
     $PLUGIN_HOOKS[Hooks::ITEM_UPDATE]['pellissariplus'] = [
         Reservation::class       => 'plugin_pellissariplus_reservation_update',

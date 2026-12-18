@@ -58,6 +58,18 @@ final class SlaService
     public const EV_OLA_END   = 'ola_end';
     public const EV_OLA_MET   = 'ola_met';
 
+    /**
+     * Somatória de SLA: o grupo responsável saiu com o prazo do cliente em aberto
+     * (`duration` = tempo útil que ele já usou, somando as passagens anteriores).
+     */
+    public const EV_SLA_PAUSED = 'sla_paused';
+
+    /**
+     * Somatória de SLA (GLPI 12): OLA de um grupo que voltou continuou de onde parou.
+     * `old_slas_id` = id do Item_Ola, `duration` = tempo já usado, `date` = início real.
+     */
+    public const EV_OLA_CARRY = 'ola_carry';
+
     /** Eventos que dizem qual SLA o prazo tem. */
     private const SLA_EVENTS = [self::EV_APPLIED, self::EV_ESCALATED, self::EV_CHANGED];
 
@@ -99,6 +111,63 @@ final class SlaService
         return Settings::isTrue('sla_enabled');
     }
 
+    /**
+     * Somatória de SLA: cada grupo guarda o tempo que usou do prazo (SLA do cliente e
+     * OLAs) e, quando o chamado volta para ele, continua de onde parou em vez de
+     * recomeçar. Depende do SLA por grupo.
+     */
+    public static function isSumEnabled(): bool
+    {
+        return self::isEnabled() && Settings::isTrue('sla_sum_enabled');
+    }
+
+    /** Tolerância (s) ao casar o fim de um OLA com a saída do grupo. */
+    public const EXIT_TOLERANCE = 5;
+
+    /**
+     * Início "virtual" de um prazo que continua: a data X tal que o tempo útil entre X e
+     * $now (no calendário do acordo) seja $used. Contar o prazo a partir de X dá o
+     * restante certo e mantém coerentes os recálculos do core (pendência, níveis), que
+     * sempre partem do início gravado.
+     */
+    public static function virtualStart(?\LevelAgreement $la, string $now, int $used): string
+    {
+        $end = strtotime($now);
+        if ($used <= 0 || $end === false) {
+            return $now;
+        }
+        $active = static function (int $from) use ($la, $now, $end): int {
+            $start = date('Y-m-d H:i:s', $from);
+            return $la !== null ? (int) $la->getActiveTimeBetween($start, $now) : $end - $from;
+        };
+
+        // Recua até cobrir o tempo usado (noites e fins de semana não contam)...
+        $lo   = $end - $used;
+        $step = $used;
+        $guard = 0;
+        while ($active($lo) < $used && $guard++ < 20) {
+            $step *= 2;
+            $lo = $end - $used - $step;
+        }
+        if ($active($lo) < $used) {
+            return date('Y-m-d H:i:s', $lo);
+        }
+        // ...e acha o ponto exato por bisseção (precisão de 1 s).
+        $hi = $end - $used;
+        if ($active($hi) >= $used) {
+            return date('Y-m-d H:i:s', $hi); // sem calendário: recuo direto
+        }
+        while ($hi - $lo > 1) {
+            $mid = intdiv($lo + $hi, 2);
+            if ($active($mid) >= $used) {
+                $lo = $mid;
+            } else {
+                $hi = $mid;
+            }
+        }
+        return date('Y-m-d H:i:s', $lo);
+    }
+
     // ------------------------------------------------------------------
     // Hooks
     // ------------------------------------------------------------------
@@ -129,6 +198,13 @@ final class SlaService
         $record = self::getRecord($tickets_id);
         if ($record === null || $record['groups_id'] !== $groups_id) {
             return;
+        }
+        if (self::isSumEnabled()) {
+            $ticket = new Ticket();
+            if ($ticket->getFromDB($tickets_id)) {
+                $change = self::pendingChange($tickets_id);
+                self::pauseResponsible($ticket, $record, (int) ($change['previous'][SLM::TTR]['slas_id'] ?? $ticket->fields['slas_id_ttr']));
+            }
         }
         $remaining = self::assignedGroups($tickets_id);
         if ($remaining === []) {
@@ -400,6 +476,10 @@ final class SlaService
         if (in_array($status, array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray()), false)) {
             return false;
         }
+        // Somatória (GLPI 12): o grupo voltou — retoma os OLAs dele que a saída interrompeu.
+        if (!$is_new && self::isSumEnabled() && Compat::multipleOlas()) {
+            self::resumeGroupOlas($ticket, $groups_id);
+        }
         if ($kind === self::KIND_SUPPORT) {
             // Apoio: o SLA do cliente segue contando e o responsável não muda.
             return false;
@@ -409,6 +489,12 @@ final class SlaService
                 self::$pendingChange[$tickets_id]['done'] = true;
             }
             self::$escalationDone[$tickets_id] = $now;
+
+            // Somatória: o responsável que sai guarda o tempo que usou do prazo do cliente.
+            $leaving = (int) ($record['groups_id'] ?? 0);
+            if (self::isSumEnabled() && $leaving > 0 && $leaving !== $groups_id) {
+                self::pauseResponsible($ticket, $record, (int) ($change['previous'][SLM::TTR]['slas_id'] ?? $ticket->fields['slas_id_ttr']));
+            }
         }
 
         $config  = GroupSla::getForGroup($groups_id);
@@ -484,6 +570,16 @@ final class SlaService
                 continue;
             }
 
+            // Somatória: o grupo já foi responsável antes? Continua de onde parou (o prazo
+            // conta a partir de um início recuado pelo tempo útil que ele já tinha usado).
+            $carried = 0;
+            if (!$is_new && $type === SLM::TTR && self::isSumEnabled()) {
+                $carried = self::slaUsedBy($tickets_id, $groups_id);
+                if ($carried > 0) {
+                    $base = self::virtualStart($sla, $now, $carried);
+                }
+            }
+
             $deadline = $sla->computeDate($base, 0);
             $fields[$sla_field]  = $target;
             $fields[$date_field] = $deadline;
@@ -498,9 +594,10 @@ final class SlaService
                 // Escalonado durante Pendente: na retomada o core somará a pausa
                 // inteira; a parte anterior ao escalonamento não conta para o novo prazo.
                 $offset = ($status === CommonITILObject::WAITING && !empty($ticket->fields['begin_waiting_date']))
-                    ? (int) $sla->getActiveTimeBetween($ticket->fields['begin_waiting_date'], $base)
+                    ? (int) $sla->getActiveTimeBetween($ticket->fields['begin_waiting_date'], $is_new ? $base : $now)
                     : 0;
-                $applied[] = sprintf(__('time to resolve "%s"', 'pellissariplus'), $sla->fields['name']);
+                $applied[] = sprintf(__('time to resolve "%s"', 'pellissariplus'), $sla->fields['name'])
+                    . ($carried > 0 ? ' ' . sprintf(__('(continuing: %s already used)', 'pellissariplus'), \Html::timestampToString($carried, false)) : '');
             }
 
             $logs[] = [$type, $is_new ? self::EV_APPLIED : self::EV_ESCALATED, [
@@ -508,8 +605,9 @@ final class SlaService
                 'old_slas_id' => $is_new ? 0 : (int) ($last['slas_id'] ?? $current),
                 'groups_id'   => $groups_id,
                 'deadline'    => (string) $deadline,
-                'date'        => $base,
+                'date'        => $is_new ? $base : $now,
                 'origin'      => $is_new ? self::ORIGIN_GROUP : $origin,
+                'duration'    => $carried,
             ]];
         }
 
@@ -589,6 +687,291 @@ final class SlaService
         return $dates;
     }
 
+    // ------------------------------------------------------------------
+    // Somatória de SLA
+    // ------------------------------------------------------------------
+
+    /**
+     * O grupo responsável deixou de ser (escalonamento ou saída): grava quanto do prazo
+     * de solução do cliente ele usou. Como o início do prazo dele já é recuado pelo que
+     * usou em passagens anteriores, o valor gravado é o total acumulado.
+     *
+     * @param array{groups_id?: int, ttr_begin?: ?string, ttr_offset?: int} $record
+     */
+    private static function pauseResponsible(Ticket $ticket, array $record, int $slas_id): void
+    {
+        $tickets_id = (int) $ticket->getID();
+        $gid        = (int) ($record['groups_id'] ?? 0);
+        $begin      = (string) ($record['ttr_begin'] ?? '');
+        $closed     = array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray());
+        if (
+            $gid <= 0 || $begin === '' || $slas_id <= 0
+            || in_array((int) $ticket->fields['status'], $closed, false)
+            || self::slaPausedSinceJoin($tickets_id, $gid)
+        ) {
+            return;
+        }
+
+        // Em Pendente, a pausa em curso não é tempo do grupo.
+        $end = (string) $_SESSION['glpi_currenttime'];
+        if ((int) $ticket->fields['status'] === CommonITILObject::WAITING && !empty($ticket->fields['begin_waiting_date'])) {
+            $end = max((string) $ticket->fields['begin_waiting_date'], $begin);
+        }
+        $sla    = self::loadSla($ticket, $slas_id);
+        $active = $end > $begin
+            ? ($sla !== null ? (int) $sla->getActiveTimeBetween($begin, $end) : strtotime($end) - strtotime($begin))
+            : 0;
+        $paused = max(0, (int) $ticket->fields['sla_waiting_duration'] - (int) ($record['ttr_offset'] ?? 0));
+
+        self::logEvent($tickets_id, SLM::TTR, self::EV_SLA_PAUSED, [
+            'slas_id'   => $slas_id,
+            'groups_id' => $gid,
+            'duration'  => max(0, $active - $paused),
+            'deadline'  => (string) ($ticket->fields['time_to_resolve'] ?? ''),
+        ]);
+    }
+
+    /** A pausa do grupo já foi gravada desde a última entrada dele? (evita duplicar na mesma troca) */
+    private static function slaPausedSinceJoin(int $tickets_id, int $groups_id): bool
+    {
+        global $DB;
+
+        $last = static fn (string $event): int => (int) ($DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => self::TABLE_EVENTS,
+            'WHERE'  => ['tickets_id' => $tickets_id, 'groups_id' => $groups_id, 'event' => $event],
+            'ORDER'  => ['id DESC'],
+            'LIMIT'  => 1,
+        ])->current()['id'] ?? 0);
+
+        $paused = $last(self::EV_SLA_PAUSED);
+        return $paused > 0 && $paused > $last(self::EV_GROUP_IN);
+    }
+
+    /** Tempo útil do prazo do cliente que o grupo já usou (acumulado), 0 se nunca foi responsável. */
+    public static function slaUsedBy(int $tickets_id, int $groups_id): int
+    {
+        global $DB;
+
+        $row = $DB->request([
+            'SELECT' => ['duration'],
+            'FROM'   => self::TABLE_EVENTS,
+            'WHERE'  => ['tickets_id' => $tickets_id, 'groups_id' => $groups_id, 'event' => self::EV_SLA_PAUSED],
+            'ORDER'  => ['id DESC'],
+            'LIMIT'  => 1,
+        ])->current();
+        return (int) ($row['duration'] ?? 0);
+    }
+
+    /** O grupo saiu do chamado nesse instante (± tolerância)? */
+    public static function groupLeftAt(int $tickets_id, int $groups_id, string $date): bool
+    {
+        global $DB;
+
+        $t = strtotime($date);
+        if ($t === false) {
+            return false;
+        }
+        $row = $DB->request([
+            'COUNT' => 'cpt',
+            'FROM'  => self::TABLE_EVENTS,
+            'WHERE' => [
+                'tickets_id' => $tickets_id,
+                'groups_id'  => $groups_id,
+                'event'      => self::EV_GROUP_OUT,
+                ['date' => ['>=', date('Y-m-d H:i:s', $t - self::EXIT_TOLERANCE)]],
+                ['date' => ['<=', date('Y-m-d H:i:s', $t + self::EXIT_TOLERANCE)]],
+            ],
+        ])->current();
+        return (int) ($row['cpt'] ?? 0) > 0;
+    }
+
+    /** OLA carregado com o calendário que o core usaria para este chamado. */
+    public static function loadOla(Ticket $ticket, int $olas_id): ?\OLA
+    {
+        $ola = new \OLA();
+        if ($olas_id <= 0 || !$ola->getFromDB($olas_id)) {
+            return null;
+        }
+        $ola->setTicketCalendar(Entity::getUsedConfig('calendars_strategy', (int) $ticket->fields['entities_id'], 'calendars_id', 0));
+        return $ola;
+    }
+
+    /**
+     * ITEM_ADD de Item_Ola (GLPI 12): OLA novo de um grupo que volta ao chamado. Se o
+     * OLA anterior do grupo (mesmo prazo) terminou porque o grupo saiu, o novo continua
+     * de onde aquele parou. O core recalcula o prazo sempre a partir de start_time, então
+     * o início é recuado pelo tempo já usado.
+     */
+    public static function onOlaAdded(\CommonDBTM $item): void
+    {
+        global $DB;
+
+        if (!self::isSumEnabled() || !Compat::multipleOlas() || (string) ($item->fields['itemtype'] ?? '') !== Ticket::class) {
+            return;
+        }
+        $ticket = new Ticket();
+        if (!$ticket->getFromDB((int) $item->fields['items_id'])) {
+            return;
+        }
+        $ola = self::loadOla($ticket, (int) $item->fields['olas_id']);
+        $gid = (int) ($ola?->fields['groups_id'] ?? 0);
+        if ($ola === null || $gid <= 0) {
+            return;
+        }
+
+        $type = (int) $item->fields['ola_type'];
+        $used = self::olaUsedByMulti($ticket, $gid, $type, (int) $item->getID(), (int) $item->fields['olas_id']);
+        if ($used <= 0) {
+            return;
+        }
+
+        $start  = (string) $item->fields['start_time'];
+        $vstart = self::virtualStart($ola, $start, $used);
+        $due    = (string) $ola->computeDate($vstart, (int) ($item->fields['waiting_time'] ?? 0));
+        $DB->update('glpi_items_olas', ['start_time' => $vstart, 'due_time' => $due], ['id' => (int) $item->getID()]);
+        $item->fields['start_time'] = $vstart;
+        $item->fields['due_time']   = $due;
+
+        self::logEvent((int) $ticket->getID(), $type, self::EV_OLA_CARRY, [
+            'slas_id'     => (int) $item->fields['olas_id'],
+            'old_slas_id' => (int) $item->getID(),
+            'groups_id'   => $gid,
+            'duration'    => $used,
+            'deadline'    => $due,
+            'date'        => $start,
+        ]);
+    }
+
+    /**
+     * GLPI 12: o grupo voltou ao chamado. O core não associa de novo um OLA que o chamado
+     * já teve (mesmo encerrado), então o OLA que foi interrompido pela saída do grupo
+     * ganha uma nova contagem aqui; onOlaAdded() a faz continuar de onde parou.
+     */
+    private static function resumeGroupOlas(Ticket $ticket, int $groups_id): void
+    {
+        global $DB;
+
+        $tickets_id = (int) $ticket->getID();
+        // Última contagem de cada OLA do grupo (um grupo pode ter vários: o do grupo, o da categoria...).
+        $last = [];
+        foreach (
+            $DB->request([
+                'SELECT'     => ['io.id', 'io.olas_id', 'io.ola_type', 'io.end_time'],
+                'FROM'       => 'glpi_items_olas AS io',
+                'INNER JOIN' => ['glpi_olas AS o' => ['ON' => ['io' => 'olas_id', 'o' => 'id']]],
+                'WHERE'      => ['io.itemtype' => Ticket::class, 'io.items_id' => $tickets_id, 'o.groups_id' => $groups_id],
+                'ORDER'      => ['io.id ASC'],
+            ]) as $row
+        ) {
+            $last[(int) $row['olas_id']] = $row;
+        }
+
+        $now = (string) $_SESSION['glpi_currenttime'];
+        foreach ($last as $olas_id => $row) {
+            // Ainda aberto, ou cumprido (não interrompido pela saída): nada a retomar.
+            if ($row['end_time'] === null || !self::groupLeftAt($tickets_id, $groups_id, (string) $row['end_time'])) {
+                continue;
+            }
+            (new \Item_Ola())->add([
+                'items_id'      => $tickets_id,
+                'itemtype'      => Ticket::class,
+                'olas_id'       => $olas_id,
+                'ola_type'      => (int) $row['ola_type'],
+                'start_time'    => $now,
+                'waiting_start' => (int) $ticket->fields['status'] === CommonITILObject::WAITING ? $now : null,
+            ]);
+        }
+    }
+
+    /** GLPI 12: tempo que o grupo já usou do prazo (último OLA dele encerrado pela saída do grupo). */
+    private static function olaUsedByMulti(Ticket $ticket, int $groups_id, int $type, int $exclude, int $olas_id = 0): int
+    {
+        global $DB;
+
+        // A contagem anterior do mesmo OLA; sem ela (a regra trocou o OLA do grupo), a do mesmo prazo.
+        $find = static fn (array $extra) => $DB->request([
+            'SELECT'     => ['io.*'],
+            'FROM'       => 'glpi_items_olas AS io',
+            'INNER JOIN' => ['glpi_olas AS o' => ['ON' => ['io' => 'olas_id', 'o' => 'id']]],
+            'WHERE'      => [
+                'io.itemtype'  => Ticket::class,
+                'io.items_id'  => (int) $ticket->getID(),
+                'io.ola_type'  => $type,
+                'o.groups_id'  => $groups_id,
+                'NOT'          => ['io.end_time' => null],
+                'io.id'        => ['<>', $exclude],
+            ] + $extra,
+            'ORDER'      => ['io.end_time DESC', 'io.id DESC'],
+            'LIMIT'      => 1,
+        ])->current();
+        $row = ($olas_id > 0 ? $find(['io.olas_id' => $olas_id]) : null) ?: $find([]);
+
+        // Cumprido (o grupo agiu) não continua: só o OLA interrompido pela saída do grupo.
+        if (!$row || !self::groupLeftAt((int) $ticket->getID(), $groups_id, (string) $row['end_time'])) {
+            return 0;
+        }
+        $ola    = self::loadOla($ticket, (int) $row['olas_id']);
+        $start  = (string) $row['start_time'];
+        $end    = (string) $row['end_time'];
+        $active = static fn (string $a, string $b): int => $b > $a
+            ? ($ola !== null ? (int) $ola->getActiveTimeBetween($a, $b) : strtotime($b) - strtotime($a))
+            : 0;
+        $waiting = (int) $row['waiting_time'] + (!empty($row['waiting_start']) ? $active((string) $row['waiting_start'], $end) : 0);
+        return max(0, $active($start, $end) - $waiting);
+    }
+
+    /**
+     * GLPI 11: tempo que o grupo já usou do prazo, pelo histórico de OLAs do plugin. A
+     * última passagem do OLA do grupo conta até ele sair (ou até o OLA ser trocado).
+     * OLA de atendimento cumprido não continua.
+     */
+    private static function olaUsedBySingle(Ticket $ticket, int $groups_id, int $type): int
+    {
+        $tickets_id = (int) $ticket->getID();
+        $outs       = [];
+        $last       = null;
+        $cur        = null;
+        $events     = self::getEventsOf($tickets_id, [self::EV_OLA_START, self::EV_OLA_END, self::EV_OLA_MET, self::EV_GROUP_OUT]);
+        foreach ($events as $ev) {
+            if ($ev['event'] === self::EV_GROUP_OUT) {
+                if ((int) $ev['groups_id'] === $groups_id) {
+                    $outs[] = (string) $ev['date'];
+                }
+                continue;
+            }
+            if ((int) $ev['sla_type'] !== $type) {
+                continue;
+            }
+            if ($ev['event'] === self::EV_OLA_START) {
+                $cur = ['gid' => (int) $ev['groups_id'], 'olas_id' => (int) $ev['slas_id'], 'start' => (string) $ev['date'], 'carried' => (int) $ev['duration'], 'met' => false];
+            } elseif ($cur !== null && $ev['event'] === self::EV_OLA_MET) {
+                $cur['met'] = true;
+            } elseif ($cur !== null && $ev['event'] === self::EV_OLA_END && (int) $ev['slas_id'] === $cur['olas_id']) {
+                if ($cur['gid'] === $groups_id) {
+                    $last = $cur + ['end' => (string) $ev['date']];
+                }
+                $cur = null;
+            }
+        }
+        if ($last === null || $last['met']) {
+            return 0;
+        }
+
+        $end = $last['end'];
+        foreach ($outs as $out) {
+            if ($out >= $last['start'] && $out < $end) {
+                $end = $out;
+                break;
+            }
+        }
+        $ola    = self::loadOla($ticket, $last['olas_id']);
+        $active = $end > $last['start']
+            ? ($ola !== null ? (int) $ola->getActiveTimeBetween($last['start'], $end) : strtotime($end) - strtotime($last['start']))
+            : 0;
+        return $last['carried'] + $active;
+    }
+
     /**
      * Campos do OLA de um prazo no chamado do GLPI 11.
      *
@@ -613,6 +996,8 @@ final class SlaService
      */
     private static function trackSingleOlas(Ticket $ticket, array $updates, array $old, ?array $change): void
     {
+        global $DB;
+
         $tickets_id = (int) $ticket->getID();
         $now        = (string) $_SESSION['glpi_currenttime'];
         $record     = self::getRecord($tickets_id);
@@ -641,13 +1026,31 @@ final class SlaService
                 ]);
             }
             if ($new_id > 0) {
+                // Reinício: o dono continua o mesmo; OLA novo: é do grupo que acabou de entrar.
+                $new_owner = $restarted ? $owner : (int) ($change['groups'][0] ?? $record['groups_id'] ?? 0);
+                $begin     = (string) ($ticket->fields[$begin_field] ?: $now);
+                $deadline  = (string) ($ticket->fields[$date_field] ?? '');
+
+                // Somatória: o grupo já tinha usado parte desse prazo? Continua de onde parou.
+                $carried = $new_owner > 0 && self::isSumEnabled() ? self::olaUsedBySingle($ticket, $new_owner, $type) : 0;
+                $ola     = $carried > 0 ? self::loadOla($ticket, $new_id) : null;
+                if ($ola !== null) {
+                    $vstart   = self::virtualStart($ola, $begin, $carried);
+                    $deadline = (string) $ola->computeDate($vstart, (int) ($ticket->fields['ola_waiting_duration'] ?? 0));
+                    $DB->update(Ticket::getTable(), [$begin_field => $vstart, $date_field => $deadline], ['id' => $tickets_id]);
+                    $ticket->fields[$begin_field] = $vstart;
+                    $ticket->fields[$date_field]  = $deadline;
+                } else {
+                    $carried = 0;
+                }
+
                 self::logEvent($tickets_id, $type, self::EV_OLA_START, [
                     'slas_id'   => $new_id,
-                    // Reinício: o dono continua o mesmo; OLA novo: é do grupo que acabou de entrar.
-                    'groups_id' => $restarted ? $owner : (int) ($change['groups'][0] ?? $record['groups_id'] ?? 0),
-                    'deadline'  => (string) ($ticket->fields[$date_field] ?? ''),
-                    'date'      => (string) ($ticket->fields[$begin_field] ?: $now),
+                    'groups_id' => $new_owner,
+                    'deadline'  => $deadline,
+                    'date'      => $begin,
                     'origin'    => $restarted ? 'restarted' : '',
+                    'duration'  => $carried,
                 ]);
             }
         }

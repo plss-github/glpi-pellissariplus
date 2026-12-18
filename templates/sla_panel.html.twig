@@ -8,7 +8,7 @@
         <div class="pl-sla-head">
             <span class="pl-sla-title text-truncate" title="{{ row.sla_name }}"><i class="{{ row.icon }}"></i>{{ row.title }}</span>
             <span class="badge bg-{{ row.color }}-lt text-{{ row.color }} pl-sla-badge">
-                {% if row.state == 'paused' %}<i class="ti ti-player-pause"></i>{% elseif row.state == 'late' %}<i class="ti ti-alarm"></i>{% elseif row.state == 'restarted' %}<i class="ti ti-refresh"></i>{% elseif row.state starts with 'met' %}<i class="ti ti-check"></i>{% endif %}{{ row.state_label }}
+                {% if row.state == 'paused' %}<i class="ti ti-player-pause"></i>{% elseif row.state == 'late' %}<i class="ti ti-alarm"></i>{% elseif row.state == 'restarted' %}<i class="ti ti-refresh"></i>{% elseif row.state == 'held' %}<i class="ti ti-player-pause"></i>{% elseif row.state starts with 'met' %}<i class="ti ti-check"></i>{% endif %}{{ row.state_label }}
             </span>
         </div>
         {% if row.kind %}<div class="pl-sla-kind text-muted text-truncate" title="{{ row.kind }}">{{ row.kind }}</div>{% endif %}
@@ -21,10 +21,13 @@
             {% if row.extended %}<span class="text-muted" title="{{ row.extended_title }}">{{ row.extended }}</span>{% endif %}
             <span class="text-muted ms-auto text-nowrap" title="{{ __('Deadline', 'pellissariplus') }}">{{ row.deadline }}</span>
         </div>
+        {% if row.carried is defined and row.carried %}
+            <div class="pl-sla-carried text-muted"><i class="ti ti-sum"></i>{{ row.carried }}</div>
+        {% endif %}
     </div>
 {% endmacro %}
 
-{% macro body(rows, stints, counters) %}
+{% macro body(rows, stints, counters, flow_open) %}
     <div class="pl-sla-section">
         <i class="ti ti-building-store"></i>{{ __('Customer SLA', 'pellissariplus') }}
     </div>
@@ -36,7 +39,7 @@
     {% endfor %}
 
     {% if stints is not empty %}
-        <details class="pl-flow-wrap mt-3">
+        <details class="pl-flow-wrap mt-3"{{ flow_open ? ' open' : '' }}>
         <summary title="{{ __('Show or hide the service path', 'pellissariplus') }}">
         <div class="pl-sla-section">
             <i class="ti ti-chevron-right pl-flow-chevron"></i><i class="ti ti-route"></i>{{ __('Service path', 'pellissariplus') }}
@@ -59,6 +62,9 @@
                     <span class="badge bg-red-lt text-red"><i class="ti ti-clock-exclamation"></i>{{ _n('%d done late', '%d done late', counters.met_late, 'pellissariplus')|format(counters.met_late) }}</span>
                 {% endif %}
             {% endif %}
+            {% if counters.held is defined and counters.held > 0 %}
+                <span class="badge bg-cyan-lt text-cyan" title="{{ __('Deadlines of groups that left: they continue where they stopped if the group comes back', 'pellissariplus') }}"><i class="ti ti-player-pause"></i>{{ _n('%d paused', '%d paused', counters.held, 'pellissariplus')|format(counters.held) }}</span>
+            {% endif %}
         </div>
         </summary>
         <ol class="pl-flow">
@@ -76,10 +82,18 @@
                         <div class="pl-flow-meta text-muted">
                             {% if s.origin %}<span class="pl-flow-origin">{{ s.origin }}</span> · {% endif %}{{ s.when }}
                         </div>
+                        {% if s.carried is defined and s.carried %}
+                            <div class="pl-flow-carried"><i class="ti ti-sum"></i>{{ s.carried }}</div>
+                        {% endif %}
+                        {% for row in s.sla|default([]) %}
+                            {{ _self.row(row) }}
+                        {% endfor %}
                         {% for row in s.olas %}
                             {{ _self.row(row) }}
                         {% else %}
-                            <div class="pl-flow-noola text-muted"><i class="ti ti-info-circle"></i>{{ __('No OLA for this group', 'pellissariplus') }}</div>
+                            {% if s.sla|default([]) is empty %}
+                                <div class="pl-flow-noola text-muted"><i class="ti ti-info-circle"></i>{{ __('No OLA for this group', 'pellissariplus') }}</div>
+                            {% endif %}
                         {% endfor %}
                     </div>
                 </li>
@@ -106,7 +120,7 @@
     </div>
     <section id="pl-sla-body" class="accordion-collapse collapse show" aria-labelledby="heading-pl-sla">
         <div class="accordion-body pl-sla-body">
-            {{ _self.body(rows, stints, counters) }}
+            {{ _self.body(rows, stints, counters, flow_open) }}
         </div>
     </section>
 </section>

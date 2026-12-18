@@ -2067,6 +2067,33 @@
     margin-right: .2rem;
 }
 
+/* Somatória de SLA: passagem que continuou de onde o grupo parou. */
+.pl-flow-carried,
+.pl-sla-carried {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    font-size: .7rem;
+}
+
+.pl-flow-carried {
+    margin: .1rem 0 .25rem;
+    padding: .1rem .4rem;
+    border-radius: 4px;
+    width: fit-content;
+    color: var(--tblr-cyan, #17a2b8);
+    background: rgba(23, 162, 184, .08);
+}
+
+.pl-sla-carried {
+    margin-top: .1rem;
+}
+
+/* Prazo pausado porque o grupo saiu: barra listrada, sem animação. */
+.pl-sla-held .progress-bar {
+    background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .35) 0 4px, transparent 4px 8px);
+}
+
 /* Trilha recolhível: o resumo (título + contadores) fica sempre visível. */
 .pl-flow-wrap > summary {
     display: block;

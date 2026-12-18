@@ -14,6 +14,7 @@
 
 namespace GlpiPlugin\Pellissariplus\Application;
 
+use Calendar;
 use CommonITILObject;
 use Entity;
 use GlpiPlugin\Pellissariplus\Service\SlaService;
@@ -45,6 +46,7 @@ final class SlaFlowBuilder
         $tickets_id = (int) $ticket->getID();
         $now        = (string) $_SESSION['glpi_currenttime'];
         $assigned   = SlaService::assignedGroups($tickets_id);
+        $sum        = SlaService::isSumEnabled();
 
         // Passagens de cada grupo pelo chamado (um grupo que volta ganha outra passagem).
         $stints = [];
@@ -56,7 +58,7 @@ final class SlaFlowBuilder
                     continue;
                 }
                 $open[$gid] = count($stints);
-                $stints[]   = ['gid' => $gid, 'in' => (string) $ev['date'], 'out' => null, 'origin' => (string) $ev['origin'], 'pseudo' => false, 'olas' => []];
+                $stints[]   = ['gid' => $gid, 'in' => (string) $ev['date'], 'out' => null, 'origin' => (string) $ev['origin'], 'pseudo' => false, 'olas' => [], 'sla' => [], 'carried' => 0];
             } elseif (isset($open[$gid])) {
                 $stints[$open[$gid]]['out'] = (string) $ev['date'];
                 unset($open[$gid]);
@@ -66,20 +68,39 @@ final class SlaFlowBuilder
         foreach ($assigned as $gid) {
             if (!isset($open[$gid])) {
                 $open[$gid] = count($stints);
-                $stints[]   = ['gid' => $gid, 'in' => (string) $ticket->fields['date'], 'out' => null, 'origin' => '', 'pseudo' => false, 'olas' => []];
+                $stints[]   = ['gid' => $gid, 'in' => (string) $ticket->fields['date'], 'out' => null, 'origin' => '', 'pseudo' => false, 'olas' => [], 'sla' => [], 'carried' => 0];
             }
         }
 
         // OLAs, cada um na passagem do grupo dono.
-        $olas = Compat::multipleOlas() ? self::olasMulti($ticket) : self::olasSingle($ticket, $record, $assigned);
+        $olas = Compat::multipleOlas() ? self::olasMulti($ticket, $sum) : self::olasSingle($ticket, $record, $assigned, $sum);
         foreach ($olas as $ola) {
             $idx = self::stintFor($stints, (int) $ola['groups_id'], (string) $ola['start']);
             if ($idx === null) {
                 // Grupo dono do OLA ainda não está no chamado (ex.: OLA da categoria).
                 $idx      = count($stints);
-                $stints[] = ['gid' => (int) $ola['groups_id'], 'in' => (string) $ola['start'], 'out' => null, 'origin' => '', 'pseudo' => true, 'olas' => []];
+                $stints[] = ['gid' => (int) $ola['groups_id'], 'in' => (string) $ola['start'], 'out' => null, 'origin' => '', 'pseudo' => true, 'olas' => [], 'sla' => [], 'carried' => 0];
             }
             $stints[$idx]['olas'][] = $ola['row'];
+        }
+
+        // Somatória: o SLA do cliente que cada responsável deixou pausado ao sair, e a
+        // passagem que continuou de onde o grupo tinha parado.
+        if ($sum) {
+            foreach (SlaService::getEventsOf($tickets_id, [SlaService::EV_SLA_PAUSED, SlaService::EV_ESCALATED]) as $ev) {
+                $idx = self::stintFor($stints, (int) $ev['groups_id'], (string) $ev['date']);
+                if ($idx === null || (int) $ev['sla_type'] !== SLM::TTR) {
+                    continue;
+                }
+                if ($ev['event'] === SlaService::EV_SLA_PAUSED) {
+                    $row = self::slaHeldRow($ticket, $ev);
+                    if ($row !== null) {
+                        $stints[$idx]['sla'][] = $row;
+                    }
+                } elseif ((int) $ev['duration'] > 0) {
+                    $stints[$idx]['carried'] = (int) $ev['duration'];
+                }
+            }
         }
 
         usort($stints, static fn (array $a, array $b) => [$a['pseudo'], $a['in']] <=> [$b['pseudo'], $b['in']]);
@@ -96,8 +117,9 @@ final class SlaFlowBuilder
             }
         }
 
+        $elapsed  = self::elapsedFn($ticket, $sum);
         $out      = [];
-        $counters = ['groups' => 0, 'olas' => 0, 'running' => 0, 'late' => 0, 'met' => 0, 'met_late' => 0];
+        $counters = ['groups' => 0, 'olas' => 0, 'running' => 0, 'late' => 0, 'met' => 0, 'met_late' => 0, 'held' => 0];
         $seen     = [];
         $all_rows = [];
         foreach ($stints as $s) {
@@ -119,11 +141,13 @@ final class SlaFlowBuilder
                     'late'     => $counters['late']++,
                     'met'      => $counters['met']++,
                     'met_late' => $counters['met_late']++,
+                    'held'     => $counters['held']++,
                     'restarted' => null,
                     default    => $counters['running']++,
                 };
             }
-            $out[] = self::stintView($s, $role, $active, $now);
+            $counters['held'] += count($s['sla']);
+            $out[] = self::stintView($s, $role, $active, $now, $elapsed, $sum);
         }
 
         return ['stints' => $out, 'counters' => $counters, 'rows' => $all_rows];
@@ -135,14 +159,15 @@ final class SlaFlowBuilder
      * @param callable(string, string): int $active tempo útil entre duas datas
      * @return array{state: string, pct: int, detail: string}
      */
-    public static function measure(callable $active, string $begin, string $deadline, string $done_at, int $waiting, string $paused_since, string $now, bool $is_ola = false): array
+    public static function measure(callable $active, string $begin, string $deadline, string $done_at, int $waiting, string $paused_since, string $now, bool $is_ola = false, int $carried = 0): array
     {
-        $nominal = max(1, $active($begin, $deadline) - $waiting);
+        // $carried: tempo que o grupo já tinha usado antes deste início (Somatória com início real).
+        $nominal = max(1, $active($begin, $deadline) - $waiting + $carried);
 
         if ($done_at !== '') {
             $late = $active($deadline, $done_at);
             if ($is_ola) {
-                $took   = self::duration(max(0, $active($begin, $done_at) - $waiting));
+                $took   = self::duration(max(0, $active($begin, $done_at) - $waiting + $carried));
                 $detail = $late > 0
                     ? sprintf(__('Done in %1$s, %2$s late', 'pellissariplus'), $took, self::duration($late))
                     : sprintf(__('Done in %s', 'pellissariplus'), $took);
@@ -178,9 +203,30 @@ final class SlaFlowBuilder
         ];
     }
 
+    /**
+     * Somatória: prazo de um grupo que saiu com ele em aberto — pausado até o grupo voltar.
+     *
+     * @return array{state: string, pct: int, detail: string}
+     */
+    public static function held(int $used, int $total): array
+    {
+        // Ao minuto: "usou 2h, faltam 4h" e não "faltam 3h 59min" por um segundo de diferença.
+        $used  = (int) round($used / 60) * 60;
+        $total = max(60, (int) round($total / 60) * 60);
+        $left  = $total - $used;
+        return [
+            'state'  => 'held',
+            'pct'    => (int) round(100 * min($used, $total) / $total),
+            'detail' => $left > 0
+                ? sprintf(__('Used %1$s, %2$s left', 'pellissariplus'), self::duration($used), self::duration($left))
+                : sprintf(__('Used %1$s, %2$s over the deadline', 'pellissariplus'), self::duration($used), self::duration(-$left)),
+        ];
+    }
+
     public static function stateLabel(string $state): string
     {
         return match ($state) {
+            'held'     => __('Paused', 'pellissariplus'),
             'ok'       => __('On time', 'pellissariplus'),
             'warning'  => __('Attention', 'pellissariplus'),
             'late'     => __('Breached', 'pellissariplus'),
@@ -199,6 +245,7 @@ final class SlaFlowBuilder
             'ok', 'met'        => 'green',
             'warning'          => 'yellow',
             'late', 'met_late' => 'red',
+            'held'             => 'cyan',
             default            => 'secondary',
         };
     }
@@ -206,6 +253,65 @@ final class SlaFlowBuilder
     public static function duration(int $seconds): string
     {
         return Html::timestampToString(max(60, $seconds), false);
+    }
+
+    /**
+     * Tempo de cada grupo no chamado: com a Somatória, só horas úteis (calendário da
+     * entidade do chamado); sem ela, ou sem calendário, tempo corrido.
+     *
+     * @return callable(string, string): int
+     */
+    private static function elapsedFn(Ticket $ticket, bool $business): callable
+    {
+        $cal = null;
+        if ($business) {
+            $calendars_id = (int) Entity::getUsedConfig('calendars_strategy', (int) $ticket->fields['entities_id'], 'calendars_id', 0);
+            $c = new Calendar();
+            if ($calendars_id > 0 && $c->getFromDB($calendars_id) && $c->hasAWorkingDay()) {
+                $cal = $c;
+            }
+        }
+        return static function (string $from, string $to) use ($cal): int {
+            if ($from === '' || $to === '' || $to <= $from) {
+                return 0;
+            }
+            return $cal !== null ? (int) $cal->getActiveTimeBetween($from, $to) : max(0, strtotime($to) - strtotime($from));
+        };
+    }
+
+    /**
+     * Linha "SLA do cliente pausado" na passagem do grupo responsável que saiu.
+     *
+     * @param array<string, mixed> $ev evento sla_paused
+     * @return array<string, mixed>|null
+     */
+    private static function slaHeldRow(Ticket $ticket, array $ev): ?array
+    {
+        $sla = SlaService::loadSla($ticket, (int) $ev['slas_id']);
+        if ($sla === null) {
+            return null;
+        }
+        $date     = (string) $ev['date'];
+        $deadline = (string) $sla->computeDate($date, 0);
+        $total    = self::activeFn($sla)($date, $deadline);
+        $m        = self::held((int) $ev['duration'], $total);
+        $name     = (string) $sla->fields['name'];
+        return [
+            'type'        => 'ttr',
+            'title'       => $name,
+            'kind'        => __('Customer SLA · resolve', 'pellissariplus'),
+            'icon'        => 'ti ti-building-store',
+            'state'       => $m['state'],
+            'state_label' => self::stateLabel($m['state']),
+            'color'       => self::stateColor($m['state']),
+            'pct'         => $m['pct'],
+            'detail'      => $m['detail'],
+            'deadline'    => '',
+            'sla_name'    => $name,
+            'extended'    => '',
+            'extended_title' => '',
+            'carried'     => '',
+        ];
     }
 
     /** Tempo útil entre duas datas pelo calendário do acordo (ou corrido, sem acordo). */
@@ -250,7 +356,7 @@ final class SlaFlowBuilder
      * @param array<string, mixed> $s
      * @return array<string, mixed>
      */
-    private static function stintView(array $s, string $role, bool $active, string $now): array
+    private static function stintView(array $s, string $role, bool $active, string $now, callable $elapsed_fn, bool $business): array
     {
         $name = __('No group', 'pellissariplus');
         $full = $name;
@@ -275,8 +381,7 @@ final class SlaFlowBuilder
             default                     => '',
         };
 
-        $end     = $s['out'] ?? $now;
-        $elapsed = max(0, strtotime($end) - strtotime($s['in']));
+        $elapsed = $elapsed_fn((string) $s['in'], (string) ($s['out'] ?? $now));
         $when    = match (true) {
             $s['pseudo'] => sprintf(__('OLA running since %s', 'pellissariplus'), Html::convDateTime($s['in'])),
             $active      => sprintf(__('Since %s', 'pellissariplus'), Html::convDateTime($s['in'])),
@@ -294,7 +399,12 @@ final class SlaFlowBuilder
             'active'     => $active,
             'when'       => $when,
             'elapsed'    => $s['pseudo'] ? '' : self::duration($elapsed),
-            'elapsed_title' => $active ? __('Time in this group so far', 'pellissariplus') : __('Time spent in this group', 'pellissariplus'),
+            'elapsed_title' => ($active ? __('Time in this group so far', 'pellissariplus') : __('Time spent in this group', 'pellissariplus'))
+                . ($business ? ' (' . __('business hours', 'pellissariplus') . ')' : ''),
+            'carried'    => (int) $s['carried'] > 0
+                ? sprintf(__('Continued where it stopped: %s already used', 'pellissariplus'), self::duration((int) $s['carried']))
+                : '',
+            'sla'        => $s['sla'],
             'olas'       => $s['olas'],
         ];
     }
@@ -304,13 +414,22 @@ final class SlaFlowBuilder
      *
      * @return array<int, array{groups_id: int, start: string, row: array<string, mixed>}>
      */
-    private static function olasMulti(Ticket $ticket): array
+    private static function olasMulti(Ticket $ticket, bool $sum = false): array
     {
         global $DB;
 
+        $tickets_id = (int) $ticket->getID();
         $now     = (string) $_SESSION['glpi_currenttime'];
         $waiting = (int) $ticket->fields['status'] === CommonITILObject::WAITING;
         $out     = [];
+
+        // Somatória: OLAs que continuaram de onde o grupo parou (início real e tempo herdado).
+        $carries = [];
+        if ($sum) {
+            foreach (SlaService::getEventsOf($tickets_id, [SlaService::EV_OLA_CARRY]) as $ev) {
+                $carries[(int) $ev['old_slas_id']] = ['start' => (string) $ev['date'], 'used' => (int) $ev['duration']];
+            }
+        }
         foreach (
             $DB->request([
                 'SELECT'     => ['io.*', 'o.groups_id', 'o.name'],
@@ -324,12 +443,25 @@ final class SlaFlowBuilder
                 continue;
             }
             $ola    = self::loadOla($ticket, (int) $r['olas_id']);
-            $paused = $waiting && empty($r['end_time']) && !empty($r['waiting_start']) ? (string) $r['waiting_start'] : '';
-            $m      = self::measure(self::activeFn($ola), (string) $r['start_time'], (string) $r['due_time'], (string) ($r['end_time'] ?? ''), (int) $r['waiting_time'], $paused, $now, true);
+            $active = self::activeFn($ola);
+            $end    = (string) ($r['end_time'] ?? '');
+            if ($sum && $end !== '' && SlaService::groupLeftAt($tickets_id, (int) $r['groups_id'], $end)) {
+                // Encerrado porque o grupo saiu: fica pausado até ele voltar.
+                $held_wait = (int) $r['waiting_time'] + (!empty($r['waiting_start']) ? $active((string) $r['waiting_start'], $end) : 0);
+                $m = self::held(
+                    max(0, $active((string) $r['start_time'], $end) - $held_wait),
+                    $active((string) $r['start_time'], (string) $r['due_time']) - (int) $r['waiting_time']
+                );
+            } else {
+                $paused = $waiting && $end === '' && !empty($r['waiting_start']) ? (string) $r['waiting_start'] : '';
+                $m      = self::measure($active, (string) $r['start_time'], (string) $r['due_time'], $end, (int) $r['waiting_time'], $paused, $now, true);
+            }
+            $carry  = $carries[(int) $r['id']] ?? null;
             $out[]  = [
                 'groups_id' => (int) $r['groups_id'],
-                'start'     => (string) $r['start_time'],
-                'row'       => self::olaRow((string) $r['name'], (int) $r['ola_type'], $m, (string) $r['due_time'], (int) $r['waiting_time']),
+                // OLA que continuou: o início gravado é recuado; a passagem se casa pelo início real.
+                'start'     => $carry['start'] ?? (string) $r['start_time'],
+                'row'       => self::olaRow((string) $r['name'], (int) $r['ola_type'], $m, (string) $r['due_time'], (int) $r['waiting_time'], (int) ($carry['used'] ?? 0)),
             ];
         }
         return $out;
@@ -342,7 +474,7 @@ final class SlaFlowBuilder
      * @param array<int, int> $assigned
      * @return array<int, array{groups_id: int, start: string, row: array<string, mixed>}>
      */
-    private static function olasSingle(Ticket $ticket, ?array $record, array $assigned): array
+    private static function olasSingle(Ticket $ticket, ?array $record, array $assigned, bool $sum = false): array
     {
         $now     = (string) $_SESSION['glpi_currenttime'];
         $status  = (int) $ticket->fields['status'];
@@ -350,29 +482,51 @@ final class SlaFlowBuilder
         $out     = [];
         $current = [SLM::TTO => null, SLM::TTR => null];
 
-        $events = SlaService::getEventsOf((int) $ticket->getID(), [SlaService::EV_OLA_START, SlaService::EV_OLA_END, SlaService::EV_OLA_MET]);
+        $events = SlaService::getEventsOf((int) $ticket->getID(), [SlaService::EV_OLA_START, SlaService::EV_OLA_END, SlaService::EV_OLA_MET, SlaService::EV_GROUP_OUT]);
+        // Saídas de cada grupo (a saída pode vir gravada logo depois do fim do OLA, no mesmo segundo).
+        $outs = [];
         foreach ($events as $ev) {
+            if ($ev['event'] === SlaService::EV_GROUP_OUT) {
+                $outs[(int) $ev['groups_id']][] = (string) $ev['date'];
+            }
+        }
+
+        foreach ($events as $ev) {
+            if ($ev['event'] === SlaService::EV_GROUP_OUT) {
+                continue;
+            }
             $type = (int) $ev['sla_type'];
             $cur  = $current[$type] ?? null;
             if ($ev['event'] === SlaService::EV_OLA_START) {
-                $current[$type] = ['olas_id' => (int) $ev['slas_id'], 'gid' => (int) $ev['groups_id'], 'start' => (string) $ev['date'], 'deadline' => (string) ($ev['deadline'] ?? ''), 'met' => ''];
+                $current[$type] = ['olas_id' => (int) $ev['slas_id'], 'gid' => (int) $ev['groups_id'], 'start' => (string) $ev['date'], 'deadline' => (string) ($ev['deadline'] ?? ''), 'met' => '', 'carried' => (int) $ev['duration']];
             } elseif ($ev['event'] === SlaService::EV_OLA_MET && $cur !== null && $cur['met'] === '') {
                 $current[$type]['met'] = (string) $ev['date'];
             } elseif ($ev['event'] === SlaService::EV_OLA_END && $cur !== null && $cur['olas_id'] === (int) $ev['slas_id']) {
                 $deadline = (string) ($ev['deadline'] ?: $cur['deadline']);
-                $done     = $cur['met'] !== '' ? $cur['met'] : (string) $ev['date'];
+                $ended    = (string) $ev['date'];
+                $done     = $cur['met'] !== '' ? $cur['met'] : $ended;
                 $ola      = self::loadOla($ticket, $cur['olas_id']);
+                $fn       = self::activeFn($ola);
+                $exit     = self::firstExit($outs, $cur['gid'], $cur['start'], $ended);
+                $restart  = ($ev['origin'] ?? '') === 'restarted';
                 if ($deadline !== '') {
-                    $m = self::measure(self::activeFn($ola), $cur['start'], $deadline, $done, 0, '', $now, true);
-                    if ($cur['met'] === '' && ($ev['origin'] ?? '') === 'restarted') {
-                        $fn = self::activeFn($ola);
-                        $m  = [
+                    if ($sum && $cur['met'] === '' && (!$restart || $exit !== null)) {
+                        // Somatória: o grupo saiu (ou o OLA dele foi trocado) com o prazo em aberto.
+                        $stop = $exit !== null && $exit < $ended ? $exit : $ended;
+                        $m    = self::held($cur['carried'] + $fn($cur['start'], $stop), $cur['carried'] + $fn($cur['start'], $deadline));
+                    } elseif ($cur['met'] === '' && $restart) {
+                        $m = [
                             'state'  => 'restarted',
-                            'pct'    => (int) round(100 * min(1, $fn($cur['start'], (string) $ev['date']) / max(1, $fn($cur['start'], $deadline)))),
-                            'detail' => sprintf(__('Restarted by GLPI after %s', 'pellissariplus'), self::duration(max(0, strtotime((string) $ev['date']) - strtotime($cur['start'])))),
+                            'pct'    => (int) round(100 * min(1, ($cur['carried'] + $fn($cur['start'], $ended)) / max(1, $cur['carried'] + $fn($cur['start'], $deadline)))),
+                            'detail' => sprintf(
+                                $sum ? __('Restarted by GLPI after %s; the count continues', 'pellissariplus') : __('Restarted by GLPI after %s', 'pellissariplus'),
+                                self::duration(max(0, strtotime($ended) - strtotime($cur['start'])))
+                            ),
                         ];
+                    } else {
+                        $m = self::measure($fn, $cur['start'], $deadline, $done, 0, '', $now, true, $cur['carried']);
                     }
-                    $out[] = ['groups_id' => $cur['gid'], 'start' => $cur['start'], 'row' => self::olaRow(self::olaName($ola, $cur['olas_id']), $type, $m, $deadline, 0)];
+                    $out[] = ['groups_id' => $cur['gid'], 'start' => $cur['start'], 'row' => self::olaRow(self::olaName($ola, $cur['olas_id']), $type, $m, $deadline, 0, $cur['carried'])];
                 }
                 $current[$type] = null;
             }
@@ -392,25 +546,49 @@ final class SlaFlowBuilder
                     'gid'     => (int) ($record['groups_id'] ?? 0) ?: ($assigned[0] ?? 0),
                     'start'   => (string) ($ticket->fields[$begin_field] ?: $ticket->fields['date']),
                     'met'     => '',
+                    'carried' => 0,
                 ];
             }
+            // Início gravado no chamado (recuado quando o grupo continuou de onde parou).
+            $begin   = (string) ($ticket->fields[$begin_field] ?: $cur['start']);
             $is_ttr  = $type === SLM::TTR;
             $done    = $is_ttr ? ($solved ? (string) ($ticket->fields['solvedate'] ?: $ticket->fields['closedate'] ?: $now) : '') : $cur['met'];
             $waiting = $is_ttr ? (int) $ticket->fields['ola_waiting_duration'] : 0;
             $paused  = $is_ttr && $done === '' && $status === CommonITILObject::WAITING ? (string) ($ticket->fields['begin_waiting_date'] ?? $now) : '';
             $ola     = self::loadOla($ticket, $olas_id);
-            $m       = self::measure(self::activeFn($ola), $cur['start'], $deadline, $done, $waiting, $paused, $now, true);
-            $out[]   = ['groups_id' => $cur['gid'], 'start' => $cur['start'], 'row' => self::olaRow(self::olaName($ola, $olas_id), $type, $m, $deadline, $waiting)];
+            $fn      = self::activeFn($ola);
+            $exit    = $sum && $done === '' && !in_array($cur['gid'], $assigned, true) ? self::firstExit($outs, $cur['gid'], $cur['start'], $now) : null;
+            $m       = $exit !== null
+                // O dono saiu e o OLA dele continua no chamado (o 11 só troca o OLA quando outro grupo tem um).
+                ? self::held(max(0, $fn($begin, $exit) - $waiting), $fn($begin, $deadline) - $waiting)
+                : self::measure($fn, $begin, $deadline, $done, $waiting, $paused, $now, true);
+            $out[]   = ['groups_id' => $cur['gid'], 'start' => $cur['start'], 'row' => self::olaRow(self::olaName($ola, $olas_id), $type, $m, $deadline, $waiting, $cur['carried'])];
         }
 
         return $out;
     }
 
     /**
+     * Primeira saída do grupo entre o início de um OLA e o fim dele (± tolerância).
+     *
+     * @param array<int, array<int, string>> $outs
+     */
+    private static function firstExit(array $outs, int $gid, string $from, string $to): ?string
+    {
+        $limit = date('Y-m-d H:i:s', (int) strtotime($to) + SlaService::EXIT_TOLERANCE);
+        foreach ($outs[$gid] ?? [] as $date) {
+            if ($date >= $from && $date <= $limit) {
+                return $date;
+            }
+        }
+        return null;
+    }
+
+    /**
      * @param array{state: string, pct: int, detail: string} $m
      * @return array<string, mixed>
      */
-    private static function olaRow(string $name, int $type, array $m, string $deadline, int $waiting): array
+    private static function olaRow(string $name, int $type, array $m, string $deadline, int $waiting, int $carried = 0): array
     {
         $is_tto = $type === SLM::TTO;
         return [
@@ -425,8 +603,11 @@ final class SlaFlowBuilder
             'detail'      => $m['detail'],
             'deadline'    => Html::convDateTime($deadline),
             'sla_name'    => $name,
-            'extended'    => $waiting > 0 && !in_array($m['state'], ['met', 'met_late'], true) ? '+' . self::duration($waiting) : '',
+            'extended'    => $waiting > 0 && !in_array($m['state'], ['met', 'met_late', 'held'], true) ? '+' . self::duration($waiting) : '',
             'extended_title' => $waiting > 0 ? sprintf(__('extended by %s of pending', 'pellissariplus'), self::duration($waiting)) : '',
+            'carried'     => $carried > 0 && $m['state'] !== 'held'
+                ? sprintf(__('Continued where it stopped: %s already used', 'pellissariplus'), self::duration($carried))
+                : '',
         ];
     }
 

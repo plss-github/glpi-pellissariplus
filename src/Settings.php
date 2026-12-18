@@ -73,6 +73,8 @@ final class Settings
             'kb_approval_enabled' => '0',
 
             'sla_enabled' => '0',
+
+            'sla_sum_enabled' => '0',
         ];
     }
 

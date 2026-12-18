@@ -18,7 +18,7 @@ use Ticket;
 final class SlaPanelController
 {
     /** Gravidade de cada estado, para o resumo no cabeçalho (o pior vence). */
-    private const SEVERITY = ['met' => 0, 'ok' => 1, 'paused' => 2, 'warning' => 3, 'met_late' => 4, 'late' => 5];
+    private const SEVERITY = ['met' => 0, 'held' => 0, 'ok' => 1, 'paused' => 2, 'warning' => 3, 'met_late' => 4, 'late' => 5];
 
     public static function canShow(Ticket $ticket): bool
     {
@@ -57,7 +57,7 @@ final class SlaPanelController
         $summary    = null;
         $candidates = $rows;
         foreach ($flow['rows'] as $ola) {
-            if (!in_array($ola['state'], ['met', 'met_late', 'restarted'], true)) {
+            if (!in_array($ola['state'], ['met', 'met_late', 'restarted', 'held'], true)) {
                 $candidates[] = $ola;
             }
         }
@@ -73,6 +73,8 @@ final class SlaPanelController
             'stints'      => $flow['stints'],
             'counters'    => $flow['counters'],
             'summary'     => $summary,
+            // Somatória ligada: a trilha vem aberta; sem ela, recolhida.
+            'flow_open'   => SlaService::isSumEnabled(),
             'refresh_url' => $CFG_GLPI['root_doc'] . '/plugins/pellissariplus/ajax/sla_panel.php?tickets_id=' . (int) $ticket->getID(),
         ];
     }

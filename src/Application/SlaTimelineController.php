@@ -146,11 +146,19 @@ final class SlaTimelineController
             SlaService::EV_OLA_END  => (int) $row['duration'] > 0
                 ? sprintf(__('Lasted %s', 'pellissariplus'), self::duration((int) $row['duration']))
                 : '',
+            SlaService::EV_SLA_PAUSED => sprintf(__('The group used %s of the deadline', 'pellissariplus'), self::duration((int) $row['duration'])),
             default                 => '',
         };
+        // Somatória: o prazo continuou de onde o grupo tinha parado.
+        if (in_array($event, [SlaService::EV_ESCALATED, SlaService::EV_OLA_START, SlaService::EV_OLA_CARRY], true) && (int) $row['duration'] > 0) {
+            $detail = implode(' · ', array_filter([
+                $detail,
+                sprintf(__('Continued where it stopped: %s already used', 'pellissariplus'), self::duration((int) $row['duration'])),
+            ]));
+        }
 
         $is_group = in_array($event, [SlaService::EV_GROUP_IN, SlaService::EV_GROUP_OUT], true);
-        $is_ola   = in_array($event, [SlaService::EV_OLA_START, SlaService::EV_OLA_END, SlaService::EV_OLA_MET], true);
+        $is_ola   = in_array($event, [SlaService::EV_OLA_START, SlaService::EV_OLA_END, SlaService::EV_OLA_MET, SlaService::EV_OLA_CARRY], true);
         $type     = (int) $row['sla_type'] === SLM::TTO ? __('Time to own', 'pellissariplus') : __('Time to resolve', 'pellissariplus');
         if ($is_group) {
             $type = __('Group', 'pellissariplus');
@@ -199,6 +207,8 @@ final class SlaTimelineController
             SlaService::EV_OLA_START => [__('OLA started', 'pellissariplus'), 'purple', 'ti ti-stopwatch'],
             SlaService::EV_OLA_END   => [__('OLA ended', 'pellissariplus'), 'secondary', 'ti ti-flag'],
             SlaService::EV_OLA_MET   => [__('OLA met (group acted)', 'pellissariplus'), 'green', 'ti ti-check'],
+            SlaService::EV_SLA_PAUSED => [__('SLA paused (group left)', 'pellissariplus'), 'cyan', 'ti ti-player-pause'],
+            SlaService::EV_OLA_CARRY  => [__('OLA continued', 'pellissariplus'), 'cyan', 'ti ti-sum'],
             default                  => [$event, 'secondary', 'ti ti-point'],
         };
     }

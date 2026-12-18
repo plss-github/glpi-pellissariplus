@@ -73,6 +73,11 @@ class PluginConfig extends CommonGLPI
                 'title'       => __('SLA by group', 'pellissariplus'),
                 'description' => __('Shows the ticket SLA deadlines visually (on time, attention, breached, paused, met) with a timeline tab. When a ticket is escalated to another group, the SLA defined by the business rules (or the group SLA) restarts from the escalation.', 'pellissariplus'),
             ],
+            'sla_sum_enabled' => [
+                'icon'        => 'ti ti-sum',
+                'title'       => __('SLA sum', 'pellissariplus'),
+                'description' => __('Each group keeps the time it used from the SLA and OLA deadlines: when the ticket comes back to it, the count continues where it stopped instead of starting over. A group that leaves is shown as paused, the time in each group counts only business hours and the service path opens expanded. Requires "SLA by group".', 'pellissariplus'),
+            ],
         ];
     }
 
