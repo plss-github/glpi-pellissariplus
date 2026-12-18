@@ -48,25 +48,27 @@ jobs:
           echo "Arquivos com erro de sintaxe: $errors"
           [ "$errors" -eq 0 ]
 
-      # ---------- 2. Padrão de código GLPI ----------
-      - name: PHPCS (GLPI coding standard)
+      # ---------- 2. Padrão de código (PSR-12, o mesmo do GLPI 11) ----------
+      # O pacote glpi-project/coding-standard (0.7.x) é o padrão antigo do GLPI 9/10 (3 espaços de
+      # indentação); o GLPI 11 usa PSR-12. Tamanho de linha e efeitos colaterais de arquivo (setup.php
+      # define constantes e funções; métodos como post_addItem e pre_deleteItem são nomes fixos do GLPI) ficam de fora.
+      - name: PHPCS (PSR-12)
         id: phpcs
         run: |
           mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
           composer init --no-interaction --name=ci/tools >/dev/null
-          composer config --no-interaction allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
-          composer require --no-interaction --quiet squizlabs/php_codesniffer slevomat/coding-standard glpi-project/coding-standard
+          composer require --no-interaction --quiet squizlabs/php_codesniffer
           cd "$GITHUB_WORKSPACE"
           # Violações de estilo não reprovam o job: viram aviso (exit 0)
           if "$RUNNER_TEMP/tools/vendor/bin/phpcs" \
-            --standard="$RUNNER_TEMP/tools/vendor/glpi-project/coding-standard/GlpiStandard/ruleset.xml" \
+            --standard=PSR12 --exclude=Generic.Files.LineLength,PSR1.Files.SideEffects,PSR1.Methods.CamelCapsMethodName \
             --extensions=php --ignore=vendor,node_modules \
             --report=summary . > "$RUNNER_TEMP/phpcs.txt"; then
             cat "$RUNNER_TEMP/phpcs.txt"
             echo "result=success" >> "$GITHUB_OUTPUT"
           else
             cat "$RUNNER_TEMP/phpcs.txt"
-            echo "::warning title=PHPCS::Violações do padrão GLPI encontradas (veja o log do passo). Corrija com phpcbf."
+            echo "::warning title=PHPCS::Violações do padrão PSR-12 encontradas (veja o log do passo). Corrija com phpcbf."
             echo "result=warning" >> "$GITHUB_OUTPUT"
           fi
 
@@ -211,7 +213,7 @@ jobs:
             [ -n "$t" ] && [ "$t" != "0" ] && taint_detail=" — $t achado(s)"
           fi
           results="$(icon "$LINT") **Sintaxe PHP**
-          $(icon "$PHPCS") **Padrão GLPI (PHPCS)**$phpcs_detail
+          $(icon "$PHPCS") **Padrão de código PSR-12 (PHPCS)**$phpcs_detail
           $(icon "$ACCESS") **Acesso aos endpoints**
           $(icon "$TAINT") **Taint analysis (Psalm)**$taint_detail
           $(icon "$STRUCTURE") **Estrutura**"
