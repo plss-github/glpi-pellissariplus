@@ -77,7 +77,6 @@ final class NativeRedirect
             && Settings::isTrue('override_native_reservation')
             && ReservationView::canView()
         ) {
-
             if ((int) ($_GET['reservationitems_id'] ?? 0) > 0) {
                 return null;
             }

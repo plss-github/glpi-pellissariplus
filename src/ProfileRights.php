@@ -106,7 +106,8 @@ class ProfileRights extends CommonGLPI
         }
 
         echo '<p class="text-muted mt-2 mb-0 small">'
-            . htmlescape(__('Someone else schedule can also be granted individually, with the owner approval, under Pellissari Plus > Shares. That path does not depend on the rights above, except for "Use Pellissari Plus".',
+            . htmlescape(__(
+                'Someone else schedule can also be granted individually, with the owner approval, under Pellissari Plus > Shares. That path does not depend on the rights above, except for "Use Pellissari Plus".',
                 'pellissariplus'
             ))
             . '</p>';

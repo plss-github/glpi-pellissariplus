@@ -64,7 +64,8 @@ function plugin_pellissariplus_install(): bool
     }
 
     if ($DB->tableExists('glpi_profilerights')) {
-        $DB->update('glpi_profilerights',
+        $DB->update(
+            'glpi_profilerights',
             ['name' => 'plugin_pellissariplus_planning'],
             ['name' => 'plugin_refactorytools_planning']
         );
@@ -96,7 +97,8 @@ function plugin_pellissariplus_install(): bool
     }
 
     if ($DB->tableExists('glpi_profilerights')) {
-        $DB->update('glpi_profilerights',
+        $DB->update(
+            'glpi_profilerights',
             ['name' => 'plugin_pellissariplus_planning'],
             ['name' => 'plugin_refactory_planning']
         );
@@ -126,12 +128,14 @@ function plugin_pellissariplus_install(): bool
     $migration->executeMigration();
 
     if ($DB->tableExists('glpi_crontasks')) {
-        $DB->update('glpi_crontasks',
+        $DB->update(
+            'glpi_crontasks',
             ['itemtype' => 'pellissariplus'],
             ['itemtype' => 'refactorytools']
         );
 
-        $DB->update('glpi_crontasks',
+        $DB->update(
+            'glpi_crontasks',
             ['itemtype' => 'pellissariplus'],
             ['itemtype' => 'refactory']
         );
@@ -860,8 +864,10 @@ function plugin_pellissariplus_post_item_form(array $params): void
 /** ITEM_ADD / PRE_ITEM_UPDATE de Group — persiste o SLA do grupo lido dos campos injetados por `plugin_pellissariplus_post_item_form()`. PRE_ITEM_UPDATE (e não ITEM_UPDATE) porque o core não dispara item_update quando nenhuma coluna do próprio grupo mudou. */
 function plugin_pellissariplus_group_sla_save(\Group $item): void
 {
-    if (!is_array($item->input)
-        || (!isset($item->input['_pellissariplus_slas_id_tto']) && !isset($item->input['_pellissariplus_slas_id_ttr']))) {
+    if (
+        !is_array($item->input)
+        || (!isset($item->input['_pellissariplus_slas_id_tto']) && !isset($item->input['_pellissariplus_slas_id_ttr']))
+    ) {
         return;
     }
 

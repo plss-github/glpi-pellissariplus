@@ -130,8 +130,10 @@ final class ReservationService
         $end   = (string) ($post['resa']['end'] ?? '');
 
         $date_re = '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/';
-        if ($items === [] || $begin === '' || $end === '' || $begin >= $end
-            || !preg_match($date_re, $begin) || !preg_match($date_re, $end)) {
+        if (
+            $items === [] || $begin === '' || $end === '' || $begin >= $end
+            || !preg_match($date_re, $begin) || !preg_match($date_re, $end)
+        ) {
             ReservationBehalf::clearPending();
             return self::fail(__('Fill in the item and the period before reserving.', 'pellissariplus'));
         }

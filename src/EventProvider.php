@@ -50,7 +50,6 @@ final class EventProvider
             $actor_color = self::getActorColor((int) $users_id);
 
             foreach (self::getProviderTypes() as $itemtype) {
-
                 if ($itemtype === PlanningExternalEvent::class) {
                     if ($only_types !== null && array_intersect($only_types, self::externalEventKeys()) === []) {
                         continue;
@@ -232,11 +231,13 @@ final class EventProvider
         }
 
         $tickets_by_task = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT' => ['id', 'tickets_id'],
             'FROM'   => 'glpi_tickettasks',
             'WHERE'  => ['id' => array_keys($task_ids)],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $tickets_by_task[(int) $row['id']] = (int) $row['tickets_id'];
         }
 
@@ -245,11 +246,13 @@ final class EventProvider
         }
 
         $duration_by_ticket = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT' => ['id', 'actiontime'],
             'FROM'   => 'glpi_tickets',
             'WHERE'  => ['id' => array_values(array_unique($tickets_by_task))],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $duration_by_ticket[(int) $row['id']] = (int) $row['actiontime'];
         }
 
@@ -461,7 +464,6 @@ final class EventProvider
         $itemtype    = $real_itemtype;
 
         if (!$is_details) {
-
             $title       = __('Busy', 'pellissariplus');
             $content     = '';
             $itemtype    = '';
@@ -554,7 +556,6 @@ final class EventProvider
         $todo            = 0;
 
         foreach ($events as $event) {
-
             if (!isset($event['start'], $event['end'])) {
                 continue;
             }
@@ -612,9 +613,11 @@ final class EventProvider
         $types = [];
 
         foreach ($CFG_GLPI['planning_types'] as $itemtype) {
-            if (is_a($itemtype, \CommonGLPI::class, true)
+            if (
+                is_a($itemtype, \CommonGLPI::class, true)
                 && method_exists($itemtype, 'populatePlanning')
-                && $itemtype::canView()) {
+                && $itemtype::canView()
+            ) {
                 $types[] = $itemtype;
             }
         }
@@ -670,11 +673,13 @@ final class EventProvider
         }
 
         $categories = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT' => ['id', 'planningeventcategories_id'],
             'FROM'   => PlanningExternalEvent::getTable(),
             'WHERE'  => ['id' => array_keys($ids)],
-        ]) as $db_row) {
+            ]) as $db_row
+        ) {
             $categories[(int) $db_row['id']] = (int) $db_row['planningeventcategories_id'];
         }
 

@@ -81,7 +81,6 @@ final class ConfigService
             (string) ($post['pl_ct_name'] ?? ''),
             (string) ($post['pl_ct_icon'] ?? ''),
             (string) ($post['pl_ct_color'] ?? ''),
-
             isset($post['pl_ct_active'])
         );
     }

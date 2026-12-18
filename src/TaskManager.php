@@ -133,15 +133,16 @@ final class TaskManager
     {
         $oldvalues = $item->oldvalues ?? [];
         if (!array_key_exists('state', $oldvalues)) {
-
             return;
         }
 
         $new_state = (int) ($item->fields['state'] ?? self::STATE_TODO);
         $old_state = (int) $oldvalues['state'];
 
-        if ($new_state === $old_state
-            || !in_array($new_state, [self::STATE_TODO, self::STATE_DONE], true)) {
+        if (
+            $new_state === $old_state
+            || !in_array($new_state, [self::STATE_TODO, self::STATE_DONE], true)
+        ) {
             return;
         }
 
@@ -391,6 +392,17 @@ final class TaskManager
     }
 
     /**
+     * Nome do arquivo enviado sem diretórios nem caracteres de controle, para montar o caminho em GLPI_TMP_DIR.
+     *
+     * @psalm-taint-escape file
+     */
+    private static function uploadFileName(string $name): string
+    {
+        $name = substr(basename((string) preg_replace('/[\x00-\x1F\x7F]/', '', $name)), 0, 255);
+        return ($name === '' || $name === '.' || $name === '..') ? 'attachment' : $name;
+    }
+
+    /**
      * Vincula um arquivo enviado via upload à tarefa usando o sistema de documentos do GLPI.
      *
      * @param int $entities_id Entidade do ticket/chamado pai (não a da sessão ativa).
@@ -401,10 +413,7 @@ final class TaskManager
             return;
         }
 
-        $safe_name = substr(basename((string) ($file['name'] ?? 'attachment')), 0, 255);
-        if ($safe_name === '') {
-            $safe_name = 'attachment';
-        }
+        $safe_name = self::uploadFileName((string) ($file['name'] ?? ''));
 
         $prefix   = bin2hex(random_bytes(8));
         $tmp_dest = GLPI_TMP_DIR . '/' . $prefix . '_' . $safe_name;

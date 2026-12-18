@@ -149,10 +149,12 @@ final class AgendaController
         global $DB;
 
         $out = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'FROM'  => User::getTable(),
             'WHERE' => ['id' => $users_ids],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $out[(int) $row['id']] = $row;
         }
 
@@ -169,7 +171,6 @@ final class AgendaController
         $picture = null;
 
         if ($row !== null) {
-
             $user         = new User();
             $user->fields = $row;
             $name         = $user->getFriendlyName();

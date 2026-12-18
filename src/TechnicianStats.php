@@ -70,7 +70,8 @@ final class TechnicianStats
         global $DB;
 
         $ids = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT'   => 'tickets_id',
             'DISTINCT' => true,
             'FROM'     => Ticket_User::getTable(),
@@ -78,7 +79,8 @@ final class TechnicianStats
                 'users_id' => $users_id,
                 'type'     => CommonITILActor::ASSIGN,
             ],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $ids[] = (int) $row['tickets_id'];
         }
 
@@ -99,7 +101,8 @@ final class TechnicianStats
         $planned_total  = 0;
         $realized_total = 0;
 
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT' => ['begin', 'end', 'actiontime'],
             'FROM'   => TicketTask::getTable(),
             'WHERE'  => [
@@ -108,7 +111,8 @@ final class TechnicianStats
                 ['date' => ['>=', $begin]],
                 ['date' => ['<=', $end]],
             ],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $realized_total += (int) $row['actiontime'];
 
             if (!empty($row['begin']) && !empty($row['end'])) {

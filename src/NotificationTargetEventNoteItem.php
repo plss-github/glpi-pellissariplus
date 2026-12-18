@@ -8,6 +8,7 @@ use Glpi\RichText\RichText;
 use NotificationTarget;
 use User;
 
+/** @extends NotificationTarget<EventNoteItem> */
 class NotificationTargetEventNoteItem extends NotificationTarget
 {
     /** Marcador para achar de volta a linha certa em `addSpecificTargets()` — ver o comentário longo lá embaixo sobre por que a resolução do destinatário não pode acontecer em `addAdditionalTargets()`. Qualquer valor serve, desde que não bata com nenhuma das constantes `Notification::GLOBAL_ADMINISTRATOR/ENTITY_ADMINISTRATOR/ITEM_TECH_IN_CHARGE/ITEM_TECH_GROUP_IN_CHARGE/ITEM_USER/AUTHOR` (1, 11, 5, 23, 6, 3 no core 11.0.9) — a coluna é `int unsigned`, por isso um número alto em vez de um valor negativo. */

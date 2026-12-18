@@ -23,8 +23,10 @@ class SlaTimeline extends CommonGLPI
 
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
-        if (!($item instanceof Ticket) || $item->isNewItem() || !SlaService::isEnabled()
-            || \Session::getCurrentInterface() !== 'central') {
+        if (
+            !($item instanceof Ticket) || $item->isNewItem() || !SlaService::isEnabled()
+            || \Session::getCurrentInterface() !== 'central'
+        ) {
             return '';
         }
 
@@ -37,8 +39,10 @@ class SlaTimeline extends CommonGLPI
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
     {
-        if (!($item instanceof Ticket) || !SlaService::isEnabled()
-            || \Session::getCurrentInterface() !== 'central' || !$item->canViewItem()) {
+        if (
+            !($item instanceof Ticket) || !SlaService::isEnabled()
+            || \Session::getCurrentInterface() !== 'central' || !$item->canViewItem()
+        ) {
             return false;
         }
         SlaTimelineController::render($item);

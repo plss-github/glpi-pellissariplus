@@ -9,7 +9,6 @@ use GlpiPlugin\Pellissariplus\Settings;
 Session::checkRight(Right::NAME, Right::READ_ALL);
 
 if (isset($_POST['update_features'])) {
-
     $values = [];
     foreach (array_keys(PluginConfig::getFeatureCards()) as $key) {
         $values[$key] = isset($_POST[$key]) ? '1' : '0';

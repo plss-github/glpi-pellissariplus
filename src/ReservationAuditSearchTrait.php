@@ -26,14 +26,35 @@ trait ReservationAuditSearchTrait
         return Settings::canViewReservationHistory();
     }
 
-    public static function canCreate(): bool { return false; }
-    public static function canUpdate(): bool { return false; }
-    public static function canDelete(): bool { return false; }
-    public static function canPurge(): bool  { return false; }
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+    public static function canUpdate(): bool
+    {
+        return false;
+    }
+    public static function canDelete(): bool
+    {
+        return false;
+    }
+    public static function canPurge(): bool
+    {
+        return false;
+    }
 
-    public function canViewItem(): bool { return self::canView(); }
-    public function canUpdateItem(): bool { return false; }
-    public function canDeleteItem(): bool { return false; }
+    public function canViewItem(): bool
+    {
+        return self::canView();
+    }
+    public function canUpdateItem(): bool
+    {
+        return false;
+    }
+    public function canDeleteItem(): bool
+    {
+        return false;
+    }
 
     public static function getSearchURL($full = true): string
     {

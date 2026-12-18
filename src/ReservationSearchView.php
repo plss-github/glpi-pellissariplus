@@ -15,6 +15,7 @@ if (Compat::typedItemProperties()) {
         public static string $rightname = 'reservation';
     }
 } else {
+    // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses -- uma declaração por versão do GLPI (ver Compat)
     final class ReservationSearchView extends CommonDBTM
     {
         use ReservationSearchViewTrait;

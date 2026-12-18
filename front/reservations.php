@@ -9,7 +9,6 @@ use GlpiPlugin\Pellissariplus\ReservationView;
 Session::checkLoginUser();
 
 if (!ReservationView::canView()) {
-
     throw new AccessDeniedHttpException();
 }
 
@@ -18,7 +17,6 @@ Html::header(
     $_SERVER['PHP_SELF'],
     'tools',
     ReservationMenu::getMenuItemKey(),
-
     ''
 );
 

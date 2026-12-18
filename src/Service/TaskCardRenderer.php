@@ -90,7 +90,6 @@ final class TaskCardRenderer
                 . '</button>';
 
             if ($state === TaskManager::STATE_DONE) {
-
                 echo '<button type="button"'
                     . ' class="btn btn-sm btn-ghost-warning rt-task-reopen-btn"'
                     . ' data-itemtype="' . $it_attr . '"'
@@ -103,13 +102,11 @@ final class TaskCardRenderer
                 echo $edit_btn;
                 echo $delete_btn;
             } elseif ($state === TaskManager::STATE_INFO) {
-
                 echo '<span class="rt-task-sep"></span>';
                 echo $private_btn;
                 echo $edit_btn;
                 echo $delete_btn;
             } else {
-
                 // Concluir fica OCULTO enquanto a tarefa está pendente: não se
                 // conclui uma tarefa em pausa; primeiro é preciso Retomar.
                 echo '<button type="button"'

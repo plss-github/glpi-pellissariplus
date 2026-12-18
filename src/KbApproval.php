@@ -106,10 +106,12 @@ class KbApproval extends CommonGLPI
             return $out;
         }
 
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'FROM'  => self::TABLE_APPROVERS,
             'WHERE' => ['knowbaseitems_id' => $knowbaseitems_id],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $uid = (int) ($row['users_id'] ?? 0);
             $gid = (int) ($row['groups_id'] ?? 0);
             if ($uid > 0) {
@@ -217,7 +219,8 @@ class KbApproval extends CommonGLPI
         }
 
         $out = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'FROM'  => self::TABLE_PROPOSALS,
             'WHERE' => [
                 'knowbaseitems_id' => $knowbaseitems_id,
@@ -225,7 +228,8 @@ class KbApproval extends CommonGLPI
                 'kind'             => self::KIND_TARGET,
             ],
             'ORDER' => 'id ASC',
-        ]) as $row) {
+            ]) as $row
+        ) {
             $out[] = $row;
         }
         return $out;
@@ -288,13 +292,15 @@ class KbApproval extends CommonGLPI
         }
 
         $out = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'FROM'  => self::TABLE_PROPOSALS,
             'WHERE' => ['knowbaseitems_id' => $knowbaseitems_id, 'status' => ['<>', self::STATUS_PENDING]],
             'ORDER' => 'id DESC',
             'START' => max(0, $start),
             'LIMIT' => $limit,
-        ]) as $row) {
+            ]) as $row
+        ) {
             $out[] = $row;
         }
         return $out;
@@ -343,11 +349,13 @@ class KbApproval extends CommonGLPI
             $or[] = ['groups_id' => $group_ids];
         }
         $my_kb_ids = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT' => 'knowbaseitems_id',
             'FROM'   => self::TABLE_APPROVERS,
             'WHERE'  => ['OR' => $or],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $my_kb_ids[(int) $row['knowbaseitems_id']] = true;
         }
         if ($my_kb_ids === []) {
@@ -359,14 +367,16 @@ class KbApproval extends CommonGLPI
         $counts  = [];
         $authors = [];
         $last    = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'FROM'  => self::TABLE_PROPOSALS,
             'WHERE' => [
                 'status'           => self::STATUS_PENDING,
                 'knowbaseitems_id' => array_keys($my_kb_ids),
             ],
             'ORDER' => ['date_creation DESC', 'id DESC'],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $kb_id = (int) $row['knowbaseitems_id'];
             $counts[$kb_id] = ($counts[$kb_id] ?? 0) + 1;
             $last[$kb_id] ??= (string) ($row['date_creation'] ?? '');

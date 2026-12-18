@@ -407,11 +407,13 @@ final class SlaService
         }
 
         $current = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT' => ['groups_id'],
             'FROM'   => Group_Ticket::getTable(),
             'WHERE'  => ['tickets_id' => (int) $ticket->getID(), 'type' => CommonITILActor::ASSIGN],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $current[] = (int) $row['groups_id'];
         }
 
@@ -735,13 +737,15 @@ final class SlaService
 
         $rows = [];
         if ($limit > 0) {
-            foreach ($DB->request([
+            foreach (
+                $DB->request([
                 'FROM'  => self::TABLE_EVENTS,
                 'WHERE' => ['tickets_id' => $tickets_id],
                 'ORDER' => ['date DESC', 'id DESC'],
                 'START' => max(0, $start),
                 'LIMIT' => $limit,
-            ]) as $row) {
+                ]) as $row
+            ) {
                 $rows[] = $row;
             }
         }

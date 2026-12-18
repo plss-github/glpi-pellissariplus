@@ -109,7 +109,8 @@ final class VisitLink
         $reservation_ids = array_values(array_unique($links));
         $item_names      = [];
 
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT'     => ['glpi_reservations.id', 'glpi_reservationitems.itemtype', 'glpi_reservationitems.items_id AS asset_id'],
             'FROM'       => Reservation::getTable(),
             'INNER JOIN' => [
@@ -121,7 +122,8 @@ final class VisitLink
                 ],
             ],
             'WHERE' => ['glpi_reservations.id' => $reservation_ids],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $itemtype = (string) $row['itemtype'];
             $asset_id = (int) $row['asset_id'];
             $asset    = class_exists($itemtype) ? new $itemtype() : null;
@@ -159,7 +161,8 @@ final class VisitLink
         global $DB;
 
         $out = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT'     => [
                 'glpi_reservations.id',
                 'glpi_reservations.begin',
@@ -180,7 +183,8 @@ final class VisitLink
                 'glpi_reservations.end'      => ['>=', date('Y-m-d H:i:s')],
             ],
             'ORDER' => 'glpi_reservations.begin',
-        ]) as $row) {
+            ]) as $row
+        ) {
             $itemtype = (string) $row['itemtype'];
             $asset_id = (int) $row['asset_id'];
             $asset    = class_exists($itemtype) ? new $itemtype() : null;

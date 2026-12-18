@@ -19,6 +19,7 @@ if (Compat::typedItemProperties()) {
         public bool $dohistory = true;
     }
 } else {
+    // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses -- uma declaração por versão do GLPI (ver Compat)
     class Share extends CommonDBTM
     {
         use ShareTrait;

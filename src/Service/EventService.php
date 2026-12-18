@@ -172,7 +172,6 @@ final class EventService
         if ($is_recurring && $occurrence_date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $occurrence_date)) {
             $ok = (bool) $item->deleteInstance($items_id, $occurrence_date);
         } else {
-
             $ok = (bool) $item->delete(['id' => $items_id], 1);
         }
 
@@ -245,11 +244,12 @@ final class EventService
      */
     public static function createEvent(array $post): array
     {
-        $kind = (string) ($post['kind'] ?? '');
-
-        if (!in_array($kind, EventTypes::getCreatable(), true)) {
+        $creatable  = EventTypes::getCreatable();
+        $kind_index = array_search((string) ($post['kind'] ?? ''), $creatable, true);
+        if ($kind_index === false) {
             return self::fail(__('Unknown event type.', 'pellissariplus'));
         }
+        $kind = $creatable[$kind_index];
 
         $name  = trim((string) ($post['name'] ?? ''));
         $text  = trim((string) ($post['text'] ?? ''));
@@ -257,8 +257,10 @@ final class EventService
         $end   = (string) ($post['end'] ?? '');
 
         $date_re = '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/';
-        if ($begin === '' || $end === '' || $begin >= $end
-            || !preg_match($date_re, $begin) || !preg_match($date_re, $end)) {
+        if (
+            $begin === '' || $end === '' || $begin >= $end
+            || !preg_match($date_re, $begin) || !preg_match($date_re, $end)
+        ) {
             return self::fail(__('Error in entering dates. The starting date is later than the ending date', 'pellissariplus'));
         }
 
@@ -315,7 +317,7 @@ final class EventService
                 }
                 $valid_set        = array_flip($valid_guests);
                 $guests_mandatory = array_values(array_filter($guests_mandatory, static fn($id) => isset($valid_set[$id])));
-                $guests_optional  = array_values(array_filter($guests_optional,  static fn($id) => isset($valid_set[$id])));
+                $guests_optional  = array_values(array_filter($guests_optional, static fn($id) => isset($valid_set[$id])));
             }
         }
 
@@ -353,7 +355,6 @@ final class EventService
         $new_reservation_item_id = (int) ($post['new_reservation_item_id'] ?? 0);
 
         if ($new_reservation_item_id > 0) {
-
             $available_ids = array_column(ReservationView::getAvailableItems($begin, $end), 'id');
             if (in_array($new_reservation_item_id, $available_ids, true)) {
                 $reservation = new Reservation();

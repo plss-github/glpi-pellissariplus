@@ -88,7 +88,6 @@ final class ReservationProvider
         $now    = date('Y-m-d H:i:s');
 
         foreach ($rows as $row) {
-
             $state = ((string) $row['end'] < $now) ? Planning::DONE : Planning::TODO;
 
             $name_key = $row['reserved_itemtype'] . '|' . $row['reserved_items_id'];

@@ -10,6 +10,7 @@ use Notification;
 use NotificationTarget;
 use User;
 
+/** @extends NotificationTarget<KbProposalItem> */
 class NotificationTargetKbProposalItem extends NotificationTarget
 {
     public const TARGET_APPROVERS = 9801;

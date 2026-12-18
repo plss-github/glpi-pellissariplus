@@ -141,7 +141,6 @@ class EntityConfig extends CommonGLPI
         $result   = [];
 
         if ($table_ok) {
-
             $ancestor_ids = array_keys(getAncestorsOf('glpi_entities', $entities_id));
             $check_ids    = array_merge([$entities_id], $ancestor_ids);
 

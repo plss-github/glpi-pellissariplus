@@ -270,7 +270,8 @@ final class ReservationView
         global $DB;
 
         $busy_ids = [];
-        foreach ($DB->request([
+        foreach (
+            $DB->request([
             'SELECT'   => 'reservationitems_id',
             'DISTINCT' => true,
             'FROM'     => Reservation::getTable(),
@@ -278,7 +279,8 @@ final class ReservationView
                 'begin' => ['<', $end],
                 'end'   => ['>', $begin],
             ],
-        ]) as $row) {
+            ]) as $row
+        ) {
             $busy_ids[] = (int) $row['reservationitems_id'];
         }
 

@@ -31,8 +31,24 @@ final class Ajax
     public static function json(bool $success, array $data = [], int $status = 200): never
     {
         header('Content-Type: application/json; charset=UTF-8', true, $status);
-        echo json_encode(['success' => $success] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        echo self::encode(['success' => $success] + $data);
         exit;
+    }
+
+    /**
+     * JSON com < > & ' " em \uXXXX: seguro mesmo se o navegador tratar a resposta como HTML.
+     *
+     * @param array<string, mixed> $data
+     * @psalm-taint-escape html
+     * @psalm-taint-escape has_quotes
+     */
+    private static function encode(array $data): string
+    {
+        return (string) json_encode(
+            $data,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
     }
 
     /** Garante que a requisição é POST; caso contrário responde 405 e encerra. */

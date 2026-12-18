@@ -75,7 +75,6 @@ class Menu extends CommonGLPI
         }
 
         if (!isset($menu['helpdesk']['content'][self::NATIVE_KEY])) {
-
             return $menu;
         }
 
