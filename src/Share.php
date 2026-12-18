@@ -19,7 +19,6 @@ if (Compat::typedItemProperties()) {
         public bool $dohistory = true;
     }
 } else {
-    /** @psalm-suppress DuplicateClass -- declaração alternativa por versão do GLPI (ver Compat) */
     class Share extends CommonDBTM // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses -- uma declaração por versão do GLPI
     {
         use ShareTrait;

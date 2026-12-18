@@ -134,6 +134,9 @@ jobs:
               <InvalidThrow errorLevel="suppress"/>
               <InvalidGlobal errorLevel="suppress"/>
               <MissingOverrideAttribute errorLevel="suppress"/>
+              <!-- Classes declaradas uma vez por versão do GLPI (if/else em Compat::typedItemProperties());
+                        o Psalm as enxerga como duplicadas, e o @psalm-suppress no docblock não pega esse caso -->
+              <DuplicateClass errorLevel="suppress"/>
             </issueHandlers>
             <globals>
               <var name="DB" type="DBmysql"/>
