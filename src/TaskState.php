@@ -16,8 +16,8 @@ if (Compat::typedItemProperties()) {
         public static string $rightname = 'config';
     }
 } else {
-    // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses -- uma declaração por versão do GLPI (ver Compat)
-    class TaskState extends CommonDropdown
+    /** @psalm-suppress DuplicateClass -- declaração alternativa por versão do GLPI (ver Compat) */
+    class TaskState extends CommonDropdown // phpcs:ignore PSR1.Classes.ClassDeclaration.MultipleClasses -- uma declaração por versão do GLPI
     {
         use TaskStateTrait;
 
