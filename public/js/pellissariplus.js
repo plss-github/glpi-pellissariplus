@@ -3520,7 +3520,12 @@ var RtTaskActions = (function () {
                     tpl.innerHTML = html;
                     var newBody = tpl.content.querySelector('.pl-sla-body');
                     if (!newBody) { return; }
+                    // A trilha vem sempre recolhida; mantém a escolha do usuário entre atualizações.
+                    var flow = body.querySelector('details.pl-flow-wrap');
+                    var open = !!(flow && flow.open);
                     body.innerHTML = newBody.innerHTML;
+                    var newFlow = body.querySelector('details.pl-flow-wrap');
+                    if (newFlow) { newFlow.open = open; }
                     // Resumo do cabeçalho (pior situação) acompanha o corpo.
                     var oldSummary = panel.querySelector('.pl-sla-summary');
                     var newSummary = tpl.content.querySelector('.pl-sla-summary');

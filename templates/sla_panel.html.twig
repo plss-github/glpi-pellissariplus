@@ -1,41 +1,95 @@
-{# Painel "Prazos de SLA" — topo do painel lateral do chamado (PRE_ITIL_INFO_SECTION).
-   Mesmo formato de acordeão das seções nativas, em versão compacta. Também é a
-   resposta da atualização periódica (ajax/sla_panel.php): o JS troca corpo e resumo. #}
-{% macro body(rows, group) %}
-    {% if group %}
-        <div class="pl-sla-group" title="{{ group.full_name }}">
-            <i class="ti ti-users-group"></i>
-            <span class="fw-semibold text-truncate">{{ group.name }}</span>
-            <span class="pl-sla-group-since {{ group.escalated ? 'text-azure' : 'text-muted' }}">
-                {% if group.escalated %}<i class="ti ti-arrow-big-up-lines"></i>{% endif %}{{ group.since }}
+{# Painel "Prazos: SLA e OLA" — topo do painel lateral do chamado (PRE_ITIL_INFO_SECTION).
+   1) SLA do cliente; 2) trilha de atendimento: cada grupo que passou pelo chamado
+   (responsável, apoio, já saiu, OLA de grupo ainda não atribuído), o tempo dele no
+   chamado e os OLAs dele. Também é a resposta da atualização periódica
+   (ajax/sla_panel.php): o JS troca corpo e resumo. #}
+{% macro row(row) %}
+    <div class="pl-sla-row pl-sla-{{ row.state }}" data-pl-sla-type="{{ row.type }}">
+        <div class="pl-sla-head">
+            <span class="pl-sla-title text-truncate" title="{{ row.sla_name }}"><i class="{{ row.icon }}"></i>{{ row.title }}</span>
+            <span class="badge bg-{{ row.color }}-lt text-{{ row.color }} pl-sla-badge">
+                {% if row.state == 'paused' %}<i class="ti ti-player-pause"></i>{% elseif row.state == 'late' %}<i class="ti ti-alarm"></i>{% elseif row.state == 'restarted' %}<i class="ti ti-refresh"></i>{% elseif row.state starts with 'met' %}<i class="ti ti-check"></i>{% endif %}{{ row.state_label }}
             </span>
         </div>
-    {% endif %}
+        {% if row.kind %}<div class="pl-sla-kind text-muted text-truncate" title="{{ row.kind }}">{{ row.kind }}</div>{% endif %}
+        <div class="progress pl-sla-progress" role="progressbar" aria-label="{{ row.title }}"
+             aria-valuenow="{{ row.pct }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-{{ row.color }}{{ row.state == 'paused' ? ' progress-bar-striped' : '' }}" style="width: {{ row.pct }}%"></div>
+        </div>
+        <div class="pl-sla-foot">
+            <span class="text-{{ row.color }} text-truncate" title="{{ row.detail }}">{{ row.detail }}</span>
+            {% if row.extended %}<span class="text-muted" title="{{ row.extended_title }}">{{ row.extended }}</span>{% endif %}
+            <span class="text-muted ms-auto text-nowrap" title="{{ __('Deadline', 'pellissariplus') }}">{{ row.deadline }}</span>
+        </div>
+    </div>
+{% endmacro %}
+
+{% macro body(rows, stints, counters) %}
+    <div class="pl-sla-section">
+        <i class="ti ti-building-store"></i>{{ __('Customer SLA', 'pellissariplus') }}
+    </div>
     {% if rows is empty %}
         <div class="text-muted small"><i class="ti ti-info-circle me-1"></i>{{ __('No SLA applied to this ticket.', 'pellissariplus') }}</div>
     {% endif %}
     {% for row in rows %}
-        <div class="pl-sla-row pl-sla-{{ row.state }}" data-pl-sla-type="{{ row.type }}">
-            <div class="pl-sla-head">
-                <span class="pl-sla-title" title="{{ row.sla_name }}"><i class="{{ row.icon }}"></i>{{ row.title }}</span>
-                <span class="badge bg-{{ row.color }}-lt text-{{ row.color }} pl-sla-badge">
-                    {% if row.state == 'paused' %}<i class="ti ti-player-pause"></i>{% elseif row.state == 'late' %}<i class="ti ti-alarm"></i>{% elseif row.state starts with 'met' %}<i class="ti ti-check"></i>{% endif %}{{ row.state_label }}
-                </span>
-            </div>
-            <div class="progress pl-sla-progress" role="progressbar" aria-label="{{ row.title }}"
-                 aria-valuenow="{{ row.pct }}" aria-valuemin="0" aria-valuemax="100">
-                <div class="progress-bar bg-{{ row.color }}{{ row.state == 'paused' ? ' progress-bar-striped' : '' }}" style="width: {{ row.pct }}%"></div>
-            </div>
-            <div class="pl-sla-foot">
-                <span class="text-{{ row.color }} text-truncate" title="{{ row.detail }}">{{ row.detail }}</span>
-                {% if row.extended %}<span class="text-muted" title="{{ row.extended_title }}">{{ row.extended }}</span>{% endif %}
-                <span class="text-muted ms-auto text-nowrap" title="{{ __('Deadline', 'pellissariplus') }}">{{ row.deadline }}</span>
-            </div>
-        </div>
+        {{ _self.row(row) }}
     {% endfor %}
+
+    {% if stints is not empty %}
+        <details class="pl-flow-wrap mt-3">
+        <summary title="{{ __('Show or hide the service path', 'pellissariplus') }}">
+        <div class="pl-sla-section">
+            <i class="ti ti-chevron-right pl-flow-chevron"></i><i class="ti ti-route"></i>{{ __('Service path', 'pellissariplus') }}
+        </div>
+        <div class="pl-flow-counters">
+            <span class="badge bg-azure-lt text-azure" title="{{ __('Groups that worked on the ticket', 'pellissariplus') }}">
+                <i class="ti ti-users-group"></i>{{ _n('%d group', '%d groups', counters.groups, 'pellissariplus')|format(counters.groups) }}
+            </span>
+            {% if counters.olas > 0 %}
+                {% if counters.running > 0 %}
+                    <span class="badge bg-blue-lt text-blue"><i class="ti ti-player-play"></i>{{ _n('%d OLA running', '%d OLAs running', counters.running, 'pellissariplus')|format(counters.running) }}</span>
+                {% endif %}
+                {% if counters.late > 0 %}
+                    <span class="badge bg-red text-white"><i class="ti ti-alarm"></i>{{ _n('%d OLA breached', '%d OLAs breached', counters.late, 'pellissariplus')|format(counters.late) }}</span>
+                {% endif %}
+                {% if counters.met > 0 %}
+                    <span class="badge bg-green-lt text-green"><i class="ti ti-check"></i>{{ _n('%d done on time', '%d done on time', counters.met, 'pellissariplus')|format(counters.met) }}</span>
+                {% endif %}
+                {% if counters.met_late > 0 %}
+                    <span class="badge bg-red-lt text-red"><i class="ti ti-clock-exclamation"></i>{{ _n('%d done late', '%d done late', counters.met_late, 'pellissariplus')|format(counters.met_late) }}</span>
+                {% endif %}
+            {% endif %}
+        </div>
+        </summary>
+        <ol class="pl-flow">
+            {% for s in stints %}
+                <li class="pl-flow-step pl-flow-{{ s.role }}">
+                    <span class="pl-flow-dot bg-{{ s.role_color }}"><i class="{{ s.role_icon }}"></i></span>
+                    <div class="pl-flow-card">
+                        <div class="pl-flow-head">
+                            <span class="pl-flow-name text-truncate" title="{{ s.full_name }}">{{ s.name }}</span>
+                            <span class="badge bg-{{ s.role_color }}-lt text-{{ s.role_color }}">{{ s.role_label }}</span>
+                            {% if s.elapsed %}
+                                <span class="pl-flow-elapsed ms-auto" title="{{ s.elapsed_title }}"><i class="ti ti-clock"></i>{{ s.elapsed }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="pl-flow-meta text-muted">
+                            {% if s.origin %}<span class="pl-flow-origin">{{ s.origin }}</span> · {% endif %}{{ s.when }}
+                        </div>
+                        {% for row in s.olas %}
+                            {{ _self.row(row) }}
+                        {% else %}
+                            <div class="pl-flow-noola text-muted"><i class="ti ti-info-circle"></i>{{ __('No OLA for this group', 'pellissariplus') }}</div>
+                        {% endfor %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+        </details>
+    {% endif %}
 {% endmacro %}
 
-<section class="accordion-item pl-sla" aria-label="{{ __('SLA deadlines', 'pellissariplus') }}"
+<section class="accordion-item pl-sla" aria-label="{{ __('SLA and OLA deadlines', 'pellissariplus') }}"
          data-pl-sla-refresh="{{ refresh_url }}">
     <div class="accordion-header" id="heading-pl-sla">
         <button class="accordion-button" type="button" data-bs-toggle="collapse"
@@ -44,7 +98,7 @@
             {# mesma estrutura do cabeçalho nativo "Chamado" (ícone + status-recall + título),
                para o título ficar exatamente na mesma coluna #}
             <span class="status-recall"></span>
-            <span class="item-title">{{ __('SLA deadlines', 'pellissariplus') }}</span>
+            <span class="item-title">{{ __('SLA and OLA deadlines', 'pellissariplus') }}</span>
             {% if summary %}
                 <span class="badge bg-{{ summary.color }}-lt text-{{ summary.color }} ms-2 pl-sla-summary">{{ summary.label }}</span>
             {% endif %}
@@ -52,7 +106,7 @@
     </div>
     <section id="pl-sla-body" class="accordion-collapse collapse show" aria-labelledby="heading-pl-sla">
         <div class="accordion-body pl-sla-body">
-            {{ _self.body(rows, group) }}
+            {{ _self.body(rows, stints, counters) }}
         </div>
     </section>
 </section>

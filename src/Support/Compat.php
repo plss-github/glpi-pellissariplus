@@ -25,4 +25,13 @@ final class Compat
         }
         return self::$typed;
     }
+
+    /**
+     * GLPI 12: vários OLAs por chamado (`Item_Ola`, cada OLA ligado a um grupo).
+     * GLPI 11: um OLA de atendimento e um de solução, gravados no próprio chamado.
+     */
+    public static function multipleOlas(): bool
+    {
+        return class_exists(\Item_Ola::class);
+    }
 }

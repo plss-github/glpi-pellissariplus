@@ -82,6 +82,8 @@ function plugin_init_pellissariplus(): void
         Group::class             => 'plugin_pellissariplus_group_sla_save',
         Group_Ticket::class      => [SlaService::class, 'onGroupLinked'],
         Ticket::class            => [SlaService::class, 'onTicketAdded'],
+        ITILFollowup::class      => [SlaService::class, 'onTicketActivity'],
+        TicketTask::class        => [SlaService::class, 'onTicketActivity'],
     ];
     $PLUGIN_HOOKS[Hooks::ITEM_UPDATE]['pellissariplus'] = [
         Reservation::class       => 'plugin_pellissariplus_reservation_update',
@@ -99,6 +101,7 @@ function plugin_init_pellissariplus(): void
         Reservation::class => 'plugin_pellissariplus_reservation_purge',
         Ticket::class      => [SlaService::class, 'onTicketPurged'],
         Group::class       => 'plugin_pellissariplus_group_purge',
+        Group_Ticket::class => [SlaService::class, 'onGroupUnlinked'],
     ];
 
     $PLUGIN_HOOKS[Hooks::PRE_ITIL_INFO_SECTION]['pellissariplus'] = 'plugin_pellissariplus_pre_itil_info_section';
@@ -127,6 +130,7 @@ function plugin_init_pellissariplus(): void
         TaskCategory::class  => 'plugin_pellissariplus_taskcategory_save',
         KnowbaseItem::class  => 'plugin_pellissariplus_kb_pre_update',
         Group::class         => 'plugin_pellissariplus_group_sla_save',
+        Ticket::class        => [SlaService::class, 'onTicketPreUpdate'],
     ];
 
     $PLUGIN_HOOKS[Hooks::POST_SHOW_ITEM]['pellissariplus'] = 'plugin_pellissariplus_post_show_item';

@@ -2037,3 +2037,181 @@
 .pl-sla-row.pl-sla-paused .progress-bar {
     opacity: .7;
 }
+
+/* Seções do painel: "SLA do cliente" e "Trilha de atendimento". */
+.pl-sla-section {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin-bottom: .4rem;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--pl-muted);
+}
+
+.pl-sla-kind {
+    font-size: .7rem;
+    margin-top: .05rem;
+}
+
+.pl-flow-counters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-bottom: .6rem;
+}
+
+.pl-flow-counters .badge .ti {
+    margin-right: .2rem;
+}
+
+/* Trilha recolhível: o resumo (título + contadores) fica sempre visível. */
+.pl-flow-wrap > summary {
+    display: block;
+    list-style: none;
+    cursor: pointer;
+    margin: 0 -.35rem;
+    padding: .3rem .35rem .05rem;
+    border-radius: 6px;
+}
+
+.pl-flow-wrap > summary::-webkit-details-marker {
+    display: none;
+}
+
+.pl-flow-wrap > summary:hover {
+    background: rgba(var(--tblr-primary-rgb, 32, 107, 196), .06);
+}
+
+.pl-flow-wrap > summary:hover .pl-sla-section {
+    color: var(--tblr-primary, #206bc4);
+}
+
+.pl-flow-wrap:not([open]) > summary .pl-flow-counters {
+    margin-bottom: .2rem;
+}
+
+.pl-flow-chevron {
+    transition: transform .15s ease;
+}
+
+.pl-flow-wrap[open] .pl-flow-chevron {
+    transform: rotate(90deg);
+}
+
+/* Trilha: um passo por grupo, ligados por uma linha vertical. */
+.pl-flow {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.pl-flow-step {
+    position: relative;
+    padding: 0 0 .6rem 1.75rem;
+}
+
+.pl-flow-step::before {
+    content: "";
+    position: absolute;
+    left: .6rem;
+    top: 1.3rem;
+    bottom: 0;
+    border-left: 2px solid var(--pl-border);
+}
+
+.pl-flow-step:last-child::before {
+    display: none;
+}
+
+.pl-flow-dot {
+    position: absolute;
+    left: 0;
+    top: .3rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--pl-radius-circle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: .75rem;
+}
+
+.pl-flow-card {
+    border: 1px solid var(--pl-border);
+    border-radius: .4rem;
+    padding: .45rem .55rem;
+    background: var(--pl-surface);
+}
+
+.pl-flow-head {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+}
+
+.pl-flow-name {
+    font-weight: 700;
+    min-width: 0;
+}
+
+.pl-flow-elapsed {
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: .75rem;
+}
+
+.pl-flow-elapsed .ti {
+    margin-right: .2rem;
+    color: var(--pl-muted);
+}
+
+.pl-flow-meta {
+    font-size: .72rem;
+    margin: .1rem 0 .1rem;
+}
+
+.pl-flow-card .pl-sla-row {
+    margin-top: .45rem;
+    padding-top: .45rem;
+    border-top: 1px dashed var(--pl-border);
+}
+
+/* Responsável: cartão em destaque; apoio: recuado e com linha tracejada; quem já
+   saiu fica esmaecido (mas legível, para a contagem continuar visível). */
+.pl-flow-responsible .pl-flow-card {
+    border-color: var(--tblr-blue, #206bc4);
+    box-shadow: 0 0 0 1px var(--tblr-blue, #206bc4) inset;
+}
+
+.pl-flow-support {
+    margin-left: .9rem;
+}
+
+.pl-flow-support .pl-flow-card {
+    border-style: dashed;
+    border-color: var(--tblr-purple, #ae3ec9);
+}
+
+.pl-flow-waiting .pl-flow-card {
+    border-style: dashed;
+    border-color: var(--pl-warning);
+}
+
+.pl-flow-noola {
+    font-size: .72rem;
+    margin-top: .3rem;
+}
+
+.pl-flow-noola .ti {
+    margin-right: .25rem;
+}
+
+.pl-flow-left .pl-flow-card {
+    background: var(--pl-surface-soft);
+    opacity: .85;
+}

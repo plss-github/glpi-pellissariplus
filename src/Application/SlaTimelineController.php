@@ -137,8 +137,26 @@ final class SlaTimelineController
                 : '',
             SlaService::EV_MET_LATE => sprintf(__('%s late', 'pellissariplus'), self::duration((int) $row['duration'])),
             'late_now'              => sprintf(__('Late for %s', 'pellissariplus'), self::duration((int) $row['duration'])),
+            SlaService::EV_GROUP_IN => match ((string) ($row['origin'] ?? '')) {
+                SlaService::KIND_OPENING    => __('Opening', 'pellissariplus'),
+                SlaService::KIND_ESCALATION => __('Escalation', 'pellissariplus'),
+                SlaService::KIND_SUPPORT    => __('Called for support (the customer SLA keeps counting)', 'pellissariplus'),
+                default                     => '',
+            },
+            SlaService::EV_OLA_END  => (int) $row['duration'] > 0
+                ? sprintf(__('Lasted %s', 'pellissariplus'), self::duration((int) $row['duration']))
+                : '',
             default                 => '',
         };
+
+        $is_group = in_array($event, [SlaService::EV_GROUP_IN, SlaService::EV_GROUP_OUT], true);
+        $is_ola   = in_array($event, [SlaService::EV_OLA_START, SlaService::EV_OLA_END, SlaService::EV_OLA_MET], true);
+        $type     = (int) $row['sla_type'] === SLM::TTO ? __('Time to own', 'pellissariplus') : __('Time to resolve', 'pellissariplus');
+        if ($is_group) {
+            $type = __('Group', 'pellissariplus');
+        } elseif ($is_ola) {
+            $type = 'OLA · ' . $type;
+        }
 
         $group = '';
         if ((int) $row['groups_id'] > 0) {
@@ -151,10 +169,10 @@ final class SlaTimelineController
 
         return [
             'date'     => Html::convDateTime((string) $row['date']),
-            'type'     => (int) $row['sla_type'] === SLM::TTO ? __('Time to own', 'pellissariplus') : __('Time to resolve', 'pellissariplus'),
+            'type'     => $type,
             'event'    => '<span class="badge bg-' . $color . '-lt text-' . $color . '"><i class="' . $icon . ' me-1"></i>'
                 . htmlescape($label) . '</span>',
-            'sla'      => self::slaName((int) $row['slas_id']),
+            'sla'      => $is_group ? '' : ($is_ola ? self::olaName((int) $row['slas_id']) : self::slaName((int) $row['slas_id'])),
             'group'    => $group,
             'deadline' => !empty($row['deadline']) ? Html::convDateTime((string) $row['deadline']) : '',
             'detail'   => $detail,
@@ -176,6 +194,11 @@ final class SlaTimelineController
             SlaService::EV_MET_LATE  => [__('Met late', 'pellissariplus'), 'orange', 'ti ti-check'],
             SlaService::EV_BREACHED  => [__('Deadline breached', 'pellissariplus'), 'red', 'ti ti-alarm'],
             'late_now'               => [__('Late now', 'pellissariplus'), 'red', 'ti ti-alarm'],
+            SlaService::EV_GROUP_IN  => [__('Group joined', 'pellissariplus'), 'azure', 'ti ti-login'],
+            SlaService::EV_GROUP_OUT => [__('Group left', 'pellissariplus'), 'secondary', 'ti ti-logout'],
+            SlaService::EV_OLA_START => [__('OLA started', 'pellissariplus'), 'purple', 'ti ti-stopwatch'],
+            SlaService::EV_OLA_END   => [__('OLA ended', 'pellissariplus'), 'secondary', 'ti ti-flag'],
+            SlaService::EV_OLA_MET   => [__('OLA met (group acted)', 'pellissariplus'), 'green', 'ti ti-check'],
             default                  => [$event, 'secondary', 'ti ti-point'],
         };
     }
@@ -187,6 +210,15 @@ final class SlaTimelineController
         }
         $sla = new SLA();
         return $sla->getFromDB($slas_id) ? (string) $sla->fields['name'] : '#' . $slas_id;
+    }
+
+    private static function olaName(int $olas_id): string
+    {
+        if ($olas_id <= 0) {
+            return '';
+        }
+        $ola = new \OLA();
+        return $ola->getFromDB($olas_id) ? (string) $ola->fields['name'] : '#' . $olas_id;
     }
 
     private static function duration(int $seconds): string

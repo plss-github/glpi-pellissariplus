@@ -22,6 +22,7 @@ use CommonITILObject;
 use Entity;
 use GlpiPlugin\Pellissariplus\GroupSla;
 use GlpiPlugin\Pellissariplus\Settings;
+use GlpiPlugin\Pellissariplus\Support\Compat;
 use Group;
 use Group_Ticket;
 use Log;
@@ -48,27 +49,48 @@ final class SlaService
     public const EV_MET_LATE  = 'met_late';
     public const EV_BREACHED  = 'breached';
 
+    /** Participação dos grupos técnicos (sla_type sem significado: gravado como TTR). */
+    public const EV_GROUP_IN  = 'group_in';
+    public const EV_GROUP_OUT = 'group_out';
+
+    /** Histórico de OLA do GLPI 11 (um OLA por prazo no chamado; o core sobrescreve o anterior). */
+    public const EV_OLA_START = 'ola_start';
+    public const EV_OLA_END   = 'ola_end';
+    public const EV_OLA_MET   = 'ola_met';
+
+    /** Eventos que dizem qual SLA o prazo tem. */
+    private const SLA_EVENTS = [self::EV_APPLIED, self::EV_ESCALATED, self::EV_CHANGED];
+
     /** Origem do SLA aplicado num escalonamento (coluna `origin` da linha do tempo). */
     public const ORIGIN_RULE    = 'rule';
     public const ORIGIN_GROUP   = 'group';
     public const ORIGIN_RESTART = 'restart';
 
     /**
-     * Escalonamento em andamento na requisição atual. Ordem do core numa atualização
-     * do chamado com troca de grupo: regras (prepareInputForUpdate) → grava o chamado
-     * → ITEM_UPDATE do Ticket → atores (post_updateItem) → ITEM_ADD do Group_Ticket.
-     * O ITEM_UPDATE guarda aqui o SLA anterior de cada prazo que as regras trocaram,
-     * e handleAssignment() usa isso quando o grupo novo é vinculado.
-     *
-     * @var array<int, array<int, array{slas_id: int, deadline: string}>>
+     * Como um grupo entrou no chamado (coluna `origin` do evento group_in).
+     * Escalonamento: o grupo responsável saiu e o novo assume (o prazo do SLA reinicia).
+     * Apoio: o responsável continua no chamado; o SLA do cliente segue contando.
      */
-    private static array $pendingEscalation = [];
+    public const KIND_OPENING    = 'opening';
+    public const KIND_ESCALATION = 'escalation';
+    public const KIND_SUPPORT    = 'support';
 
     /**
-     * Chamados cujo escalonamento desta atualização já foi aplicado: com vários grupos
-     * atribuídos de uma vez, só o primeiro vínculo reinicia o prazo.
+     * Mudança de grupos em andamento na requisição atual, detectada no PRE_ITEM_UPDATE
+     * do chamado (dispara sempre, mesmo quando nenhuma coluna do chamado muda — o
+     * ITEM_UPDATE não). Ordem do core: PRE_ITEM_UPDATE → regras (prepareInputForUpdate)
+     * → grava → ITEM_UPDATE (só se mudou coluna) → atores → ITEM_ADD do Group_Ticket.
+     * `previous` guarda o SLA de cada prazo ANTES das regras, para saber se elas o trocaram.
      *
-     * @var array<int, true>
+     * @var array<int, array{kind: string, groups: array<int, int>, previous: array<int, array{slas_id: int, deadline: string}>, time: string, done: bool}>
+     */
+    private static array $pendingChange = [];
+
+    /**
+     * Vínculo direto de grupo (sem atualização do chamado): hora em que o escalonamento
+     * já foi aplicado, para que outros grupos da mesma requisição entrem como apoio.
+     *
+     * @var array<int, string>
      */
     private static array $escalationDone = [];
 
@@ -91,6 +113,113 @@ final class SlaService
         self::handleAssignment((int) $link->fields['tickets_id'], (int) $link->fields['groups_id']);
     }
 
+    /** ITEM_PURGE de Group_Ticket: um grupo técnico saiu do chamado. */
+    public static function onGroupUnlinked(Group_Ticket $link): void
+    {
+        if (!self::isEnabled() || (int) ($link->fields['type'] ?? 0) !== CommonITILActor::ASSIGN) {
+            return;
+        }
+
+        $tickets_id = (int) $link->fields['tickets_id'];
+        $groups_id  = (int) $link->fields['groups_id'];
+        self::logEvent($tickets_id, SLM::TTR, self::EV_GROUP_OUT, ['groups_id' => $groups_id]);
+
+        // O responsável saiu e ficou só o apoio: o grupo que entrou por último assume
+        // (o SLA não reinicia — ninguém novo entrou).
+        $record = self::getRecord($tickets_id);
+        if ($record === null || $record['groups_id'] !== $groups_id) {
+            return;
+        }
+        $remaining = self::assignedGroups($tickets_id);
+        if ($remaining === []) {
+            return;
+        }
+        $joined = self::groupJoinDates($tickets_id);
+        usort($remaining, static fn (int $a, int $b) => strcmp($joined[$b] ?? '', $joined[$a] ?? ''));
+        self::saveRecord($tickets_id, ['groups_id' => $remaining[0]] + $record);
+    }
+
+    /**
+     * PRE_ITEM_UPDATE de Ticket: a atualização traz grupo técnico novo? Classifica em
+     * escalonamento (o responsável sai) ou apoio (o responsável fica) e guarda o SLA
+     * de antes das regras. Roda antes de prepareInputForUpdate: $ticket->fields ainda
+     * tem os valores antigos.
+     */
+    public static function onTicketPreUpdate(Ticket $ticket): void
+    {
+        if (!self::isEnabled() || !is_array($ticket->input ?? null)) {
+            return;
+        }
+
+        $tickets_id = (int) $ticket->getID();
+        $input      = $ticket->input;
+        $full_list  = isset($input['_actors']['assign']) && is_array($input['_actors']['assign']);
+
+        $wanted = [];
+        foreach ($full_list ? $input['_actors']['assign'] : [] as $actor) {
+            if (is_array($actor) && ($actor['itemtype'] ?? '') === Group::class && (int) ($actor['items_id'] ?? 0) > 0) {
+                $wanted[] = (int) $actor['items_id'];
+            }
+        }
+        foreach ((array) ($input['_groups_id_assign'] ?? []) as $gid) {
+            if ((int) $gid > 0) {
+                $wanted[] = (int) $gid;
+            }
+        }
+        if ($wanted === []) {
+            return;
+        }
+
+        // Nova troca de grupos começa limpa: em processo longo (cron, CLI) duas trocas do mesmo
+        // chamado no mesmo segundo não podem herdar a classificação da anterior. Atualizações
+        // internas sem grupos (ex.: status "atribuído") não passam daqui e não apagam a troca em curso.
+        unset(self::$pendingChange[$tickets_id], self::$escalationDone[$tickets_id]);
+
+        $current = self::assignedGroups($tickets_id);
+        $new     = array_values(array_unique(array_diff($wanted, $current)));
+        $closed  = array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray());
+        if ($new === [] || in_array((int) ($ticket->fields['status'] ?? 0), $closed, false)) {
+            return;
+        }
+
+        $record      = self::getRecord($tickets_id);
+        $responsible = (int) ($record['groups_id'] ?? 0);
+        if ($current === []) {
+            $kind = self::KIND_ESCALATION;
+        } elseif (!$full_list) {
+            // _groups_id_assign só acrescenta: quem estava continua.
+            $kind = self::KIND_SUPPORT;
+        } elseif ($responsible > 0 && in_array($responsible, $current, true)) {
+            $kind = in_array($responsible, $wanted, true) ? self::KIND_SUPPORT : self::KIND_ESCALATION;
+        } else {
+            $kind = array_intersect($current, $wanted) === [] ? self::KIND_ESCALATION : self::KIND_SUPPORT;
+        }
+
+        $previous = [];
+        foreach ([SLM::TTO, SLM::TTR] as $type) {
+            [$date_field, $sla_field] = SLA::getFieldNames($type);
+            $previous[$type] = [
+                'slas_id'  => (int) ($ticket->fields[$sla_field] ?? 0),
+                'deadline' => (string) ($ticket->fields[$date_field] ?? ''),
+            ];
+        }
+
+        self::$pendingChange[$tickets_id] = [
+            'kind'     => $kind,
+            'groups'   => $new,
+            'previous' => $previous,
+            'time'     => (string) $_SESSION['glpi_currenttime'],
+            'done'     => false,
+        ];
+    }
+
+    /** Mudança de grupos desta requisição (null se não houver ou se for de outra requisição). */
+    private static function pendingChange(int $tickets_id): ?array
+    {
+        $change = self::$pendingChange[$tickets_id] ?? null;
+        return $change !== null && $change['time'] === (string) $_SESSION['glpi_currenttime'] ? $change : null;
+    }
+
     /** ITEM_UPDATE de Ticket: corrige recálculos nativos que partem da data de abertura. */
     public static function onTicketUpdated(Ticket $ticket): void
     {
@@ -103,23 +232,13 @@ final class SlaService
         $old        = is_array($ticket->oldvalues ?? null) ? $ticket->oldvalues : [];
         $record     = self::getRecord($tickets_id);
 
-        // Esta atualização atribui um grupo técnico novo (escalonamento): a troca de SLA
-        // feita pelas regras é tratada em handleAssignment(), quando o grupo for vinculado.
-        $closed    = array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray());
-        $escalated = !in_array((int) $ticket->fields['status'], $closed, false) && self::assignsNewGroup($ticket);
-        if ($escalated) {
-            unset(self::$escalationDone[$tickets_id]);
-            $previous = [];
-            foreach ([SLM::TTO, SLM::TTR] as $type) {
-                [$date_field, $sla_field] = SLA::getFieldNames($type);
-                if (in_array($sla_field, $updates, true)) {
-                    $previous[$type] = [
-                        'slas_id'  => (int) ($old[$sla_field] ?? 0),
-                        'deadline' => (string) ($old[$date_field] ?? ''),
-                    ];
-                }
-            }
-            self::$pendingEscalation[$tickets_id] = $previous;
+        // Escalonamento em curso: a troca de SLA feita pelas regras é tratada em
+        // handleAssignment(), quando o grupo novo for vinculado.
+        $change    = self::pendingChange($tickets_id);
+        $escalated = $change !== null && $change['kind'] === self::KIND_ESCALATION && !$change['done'];
+
+        if (!Compat::multipleOlas()) {
+            self::trackSingleOlas($ticket, $updates, $old, $change);
         }
 
         if ($record !== null && !$escalated) {
@@ -147,20 +266,41 @@ final class SlaService
             return;
         }
 
+        $tickets_id = (int) $fresh->getID();
         foreach ([SLM::TTO, SLM::TTR] as $type) {
             [$date_field, $sla_field] = SLA::getFieldNames($type);
-            if ((string) ($fresh->fields[$date_field] ?? '') === '' || self::hasEvents((int) $fresh->getID(), $type)) {
+            if ((string) ($fresh->fields[$date_field] ?? '') === '' || self::hasEvents($tickets_id, $type)) {
                 continue;
             }
-            self::logEvent((int) $fresh->getID(), $type, self::EV_APPLIED, [
+            self::logEvent($tickets_id, $type, self::EV_APPLIED, [
                 'slas_id'  => (int) $fresh->fields[$sla_field],
                 'deadline' => (string) $fresh->fields[$date_field],
                 'date'     => (string) $fresh->fields['date'],
             ]);
         }
 
-        if ($fresh->isAlreadyTakenIntoAccount()) {
+        // Nasceu atendido (aberto por técnico, ou atribuído na abertura): o "cumprido"
+        // vem depois do "aplicado" e uma vez só (o ITEM_UPDATE da abertura não registra).
+        if ($fresh->isAlreadyTakenIntoAccount() && !self::hasEvents($tickets_id, SLM::TTO, [self::EV_MET, self::EV_MET_LATE])) {
             self::logMet($fresh, SLM::TTO);
+        }
+
+        // GLPI 11: OLAs com que o chamado nasceu, do grupo que o recebeu.
+        if (!Compat::multipleOlas()) {
+            $record = self::getRecord($tickets_id);
+            $groups = self::assignedGroups($tickets_id);
+            $gid    = (int) ($record['groups_id'] ?? 0) ?: ($groups[0] ?? 0);
+            foreach ([SLM::TTO, SLM::TTR] as $type) {
+                [$date_field, $ola_field, $begin_field] = self::olaFields($type);
+                if ((int) ($fresh->fields[$ola_field] ?? 0) > 0) {
+                    self::logEvent($tickets_id, $type, self::EV_OLA_START, [
+                        'slas_id'   => (int) $fresh->fields[$ola_field],
+                        'deadline'  => (string) ($fresh->fields[$date_field] ?? ''),
+                        'groups_id' => $gid,
+                        'date'      => (string) ($fresh->fields[$begin_field] ?: $fresh->fields['date']),
+                    ]);
+                }
+            }
         }
     }
 
@@ -227,18 +367,51 @@ final class SlaService
             return false;
         }
         $status = (int) $ticket->fields['status'];
+        $now    = (string) $_SESSION['glpi_currenttime'];
+        $is_new = (string) ($ticket->fields['date_creation'] ?? '') === $now;
+        $record = self::getRecord($tickets_id) ?? [];
+        $change = self::pendingChange($tickets_id);
+
+        // Como o grupo entrou: abertura, escalonamento (o responsável saiu) ou apoio.
+        if ($is_new) {
+            $kind = self::KIND_OPENING;
+        } elseif ($change !== null && in_array($groups_id, $change['groups'], true)) {
+            // Vários grupos na mesma atualização: só o primeiro escalona, os demais apoiam.
+            $kind = $change['done'] ? self::KIND_SUPPORT : $change['kind'];
+        } else {
+            // Vínculo direto do grupo, sem atualização do chamado.
+            $responsible = (int) ($record['groups_id'] ?? 0);
+            $others      = array_values(array_diff(self::assignedGroups($tickets_id), [$groups_id]));
+            if ((self::$escalationDone[$tickets_id] ?? '') === $now) {
+                $kind = self::KIND_SUPPORT;
+            } elseif ($responsible > 0 ? in_array($responsible, $others, true) : $others !== []) {
+                $kind = self::KIND_SUPPORT;
+            } else {
+                $kind = self::KIND_ESCALATION;
+            }
+        }
+
+        self::logEvent($tickets_id, SLM::TTR, self::EV_GROUP_IN, [
+            'groups_id' => $groups_id,
+            'origin'    => $kind,
+            'date'      => $is_new ? (string) $ticket->fields['date'] : $now,
+        ]);
+
         if (in_array($status, array_merge(Ticket::getSolvedStatusArray(), Ticket::getClosedStatusArray()), false)) {
             return false;
         }
-
-        $config  = GroupSla::getForGroup($groups_id);
-        $now     = (string) $_SESSION['glpi_currenttime'];
-        $is_new  = (string) ($ticket->fields['date_creation'] ?? '') === $now;
-        if (!$is_new && isset(self::$escalationDone[$tickets_id])) {
+        if ($kind === self::KIND_SUPPORT) {
+            // Apoio: o SLA do cliente segue contando e o responsável não muda.
             return false;
         }
-        $from_update = !$is_new && isset(self::$pendingEscalation[$tickets_id]);
-        $record  = self::getRecord($tickets_id) ?? [];
+        if ($kind === self::KIND_ESCALATION) {
+            if ($change !== null) {
+                self::$pendingChange[$tickets_id]['done'] = true;
+            }
+            self::$escalationDone[$tickets_id] = $now;
+        }
+
+        $config  = GroupSla::getForGroup($groups_id);
         $fields  = [];
         $applied = [];
         $logs    = [];
@@ -265,7 +438,7 @@ final class SlaService
                 $base   = (string) $ticket->fields['date'];
             } else {
                 if ($type === SLM::TTO && $ticket->isAlreadyTakenIntoAccount()) {
-                    $tto_pending = self::$pendingEscalation[$tickets_id][$type] ?? null;
+                    $tto_pending = $change['previous'][$type] ?? null;
                     if ($tto_pending !== null && $current !== (int) $tto_pending['slas_id']) {
                         self::logEvent($tickets_id, $type, self::EV_CHANGED, [
                             'slas_id'     => $current,
@@ -275,9 +448,9 @@ final class SlaService
                     }
                     continue;
                 }
-                // SLA anterior: o que o ITEM_UPDATE desta requisição guardou (regra trocou
-                // o SLA), senão o último da linha do tempo (vínculo de grupo direto).
-                $pending = self::$pendingEscalation[$tickets_id][$type] ?? null;
+                // SLA anterior: o de antes das regras desta atualização (PRE_ITEM_UPDATE),
+                // senão o último da linha do tempo (vínculo de grupo direto).
+                $pending = $change['previous'][$type] ?? null;
                 $last    = $pending ?? self::lastSlaEvent($tickets_id, $type);
                 $rule_changed = $current > 0 && $last !== null && $current !== (int) $last['slas_id'];
                 if ($rule_changed) {
@@ -296,7 +469,7 @@ final class SlaService
 
                 // O prazo anterior já tinha estourado? Fica na linha do tempo.
                 // Prazo vigente antes do escalonamento: o que a regra acabou de substituir
-                // (guardado no ITEM_UPDATE) ou, sem troca por regra, o do próprio chamado
+                // (guardado no PRE_ITEM_UPDATE) ou, sem troca por regra, o do próprio chamado
                 // (já inclui extensões por pendência, que não geram evento de "aplicado").
                 $previous = clone $ticket;
                 if ($pending !== null) {
@@ -340,19 +513,15 @@ final class SlaService
             ]];
         }
 
-        unset(self::$pendingEscalation[$tickets_id]);
-        if ($from_update) {
-            self::$escalationDone[$tickets_id] = true;
-        }
-
         // Mesmo sem SLA para aplicar, o painel mostra o grupo responsável.
         if ($fields === []) {
             if ($is_new || $record !== []) {
-                self::saveRecord($tickets_id, ['groups_id' => $groups_id] + $record + ['ttr_offset' => $offset]);
+                // Vários grupos na abertura: o primeiro é o responsável.
+                $responsible = $is_new && (int) ($record['groups_id'] ?? 0) > 0 ? (int) $record['groups_id'] : $groups_id;
+                self::saveRecord($tickets_id, ['groups_id' => $responsible] + $record + ['ttr_offset' => $offset]);
             }
             return false;
         }
-
 
         $DB->update(Ticket::getTable(), $fields, ['id' => $tickets_id]);
         foreach ($logs as [$type, $event, $extra]) {
@@ -382,42 +551,225 @@ final class SlaService
         return true;
     }
 
-    /**
-     * A atualização em curso atribui um grupo técnico que o chamado ainda não tem?
-     * Lida no ITEM_UPDATE, antes de o core gravar os atores (post_updateItem).
-     */
-    private static function assignsNewGroup(Ticket $ticket): bool
+    /** @return array<int, int> grupos técnicos atribuídos ao chamado agora */
+    public static function assignedGroups(int $tickets_id): array
     {
         global $DB;
 
-        $input  = is_array($ticket->input ?? null) ? $ticket->input : [];
-        $wanted = [];
-        foreach ((array) ($input['_actors']['assign'] ?? []) as $actor) {
-            if (is_array($actor) && ($actor['itemtype'] ?? '') === Group::class && (int) ($actor['items_id'] ?? 0) > 0) {
-                $wanted[] = (int) $actor['items_id'];
-            }
-        }
-        foreach ((array) ($input['_groups_id_assign'] ?? []) as $gid) {
-            if ((int) $gid > 0) {
-                $wanted[] = (int) $gid;
-            }
-        }
-        if ($wanted === []) {
-            return false;
-        }
-
-        $current = [];
+        $groups = [];
         foreach (
             $DB->request([
-            'SELECT' => ['groups_id'],
-            'FROM'   => Group_Ticket::getTable(),
-            'WHERE'  => ['tickets_id' => (int) $ticket->getID(), 'type' => CommonITILActor::ASSIGN],
+                'SELECT' => ['groups_id'],
+                'FROM'   => Group_Ticket::getTable(),
+                'WHERE'  => ['tickets_id' => $tickets_id, 'type' => CommonITILActor::ASSIGN],
+                'ORDER'  => 'id',
             ]) as $row
         ) {
-            $current[] = (int) $row['groups_id'];
+            $groups[] = (int) $row['groups_id'];
+        }
+        return $groups;
+    }
+
+    /** @return array<int, string> groups_id => data da última entrada no chamado */
+    private static function groupJoinDates(int $tickets_id): array
+    {
+        global $DB;
+
+        $dates = [];
+        foreach (
+            $DB->request([
+                'SELECT' => ['groups_id', 'date'],
+                'FROM'   => self::TABLE_EVENTS,
+                'WHERE'  => ['tickets_id' => $tickets_id, 'event' => self::EV_GROUP_IN],
+                'ORDER'  => ['date', 'id'],
+            ]) as $row
+        ) {
+            $dates[(int) $row['groups_id']] = (string) $row['date'];
+        }
+        return $dates;
+    }
+
+    /**
+     * Campos do OLA de um prazo no chamado do GLPI 11.
+     *
+     * @return array{0: string, 1: string, 2: string} prazo, OLA, início
+     */
+    public static function olaFields(int $type): array
+    {
+        return $type === SLM::TTO
+            ? ['internal_time_to_own', 'olas_id_tto', 'ola_tto_begin_date']
+            : ['internal_time_to_resolve', 'olas_id_ttr', 'ola_ttr_begin_date'];
+    }
+
+    /**
+     * GLPI 11 guarda um OLA por prazo no chamado e o sobrescreve quando a regra do
+     * grupo novo define outro. Aqui fica o histórico: início/fim de cada OLA, o grupo
+     * dono, e o "atendimento" do OLA quando alguém do grupo mexe no chamado (mesma
+     * regra do GLPI 12 para o fim do OLA de atendimento).
+     *
+     * @param array<int, string>   $updates
+     * @param array<string, mixed> $old
+     * @param array<string, mixed>|null $change
+     */
+    private static function trackSingleOlas(Ticket $ticket, array $updates, array $old, ?array $change): void
+    {
+        $tickets_id = (int) $ticket->getID();
+        $now        = (string) $_SESSION['glpi_currenttime'];
+        $record     = self::getRecord($tickets_id);
+
+        foreach ([SLM::TTO, SLM::TTR] as $type) {
+            [$date_field, $ola_field, $begin_field] = self::olaFields($type);
+            $changed   = in_array($ola_field, $updates, true);
+            // Mesmo OLA reaplicado por regra: o core reinicia a contagem (novo início).
+            $restarted = !$changed && in_array($begin_field, $updates, true) && !empty($old[$begin_field]);
+            if (!$changed && !$restarted) {
+                continue;
+            }
+            $new_id = (int) ($ticket->fields[$ola_field] ?? 0);
+            $old_id = $changed ? (int) ($old[$ola_field] ?? 0) : $new_id;
+            $start  = self::lastOlaStart($tickets_id, $type);
+            $owner  = (int) ($start['groups_id'] ?? $record['groups_id'] ?? 0);
+            if ($old_id > 0) {
+                $begin = (string) ($old[$begin_field] ?? $start['date'] ?? '');
+                self::logEvent($tickets_id, $type, self::EV_OLA_END, [
+                    'slas_id'     => $old_id,
+                    'old_slas_id' => $new_id,
+                    'groups_id'   => $owner,
+                    'deadline'    => (string) ($old[$date_field] ?? ''),
+                    'duration'    => $begin !== '' ? max(0, strtotime($now) - strtotime($begin)) : 0,
+                    'origin'      => $restarted ? 'restarted' : 'replaced',
+                ]);
+            }
+            if ($new_id > 0) {
+                self::logEvent($tickets_id, $type, self::EV_OLA_START, [
+                    'slas_id'   => $new_id,
+                    // Reinício: o dono continua o mesmo; OLA novo: é do grupo que acabou de entrar.
+                    'groups_id' => $restarted ? $owner : (int) ($change['groups'][0] ?? $record['groups_id'] ?? 0),
+                    'deadline'  => (string) ($ticket->fields[$date_field] ?? ''),
+                    'date'      => (string) ($ticket->fields[$begin_field] ?: $now),
+                    'origin'    => $restarted ? 'restarted' : '',
+                ]);
+            }
         }
 
-        return array_diff($wanted, $current) !== [];
+        self::checkSingleOlaOwned($ticket);
+    }
+
+    /**
+     * ITEM_ADD de acompanhamento/tarefa do chamado (GLPI 11): o core grava a data de
+     * modificação direto no banco (sem ITEM_UPDATE), então a ação do grupo é vista aqui.
+     */
+    public static function onTicketActivity(\CommonDBTM $item): void
+    {
+        if (!self::isEnabled() || Compat::multipleOlas()) {
+            return;
+        }
+        $tickets_id = $item instanceof \ITILFollowup
+            ? ((string) ($item->fields['itemtype'] ?? '') === Ticket::class ? (int) $item->fields['items_id'] : 0)
+            : (int) ($item->fields['tickets_id'] ?? 0);
+        $ticket = new Ticket();
+        if ($tickets_id > 0 && $ticket->getFromDB($tickets_id)) {
+            self::checkSingleOlaOwned($ticket);
+        }
+    }
+
+    /** GLPI 11: OLA de atendimento cumprido quando alguém do grupo dono mexe no chamado. */
+    private static function checkSingleOlaOwned(Ticket $ticket): void
+    {
+        $tickets_id = (int) $ticket->getID();
+        $tto = (int) ($ticket->fields['olas_id_tto'] ?? 0);
+        if ($tto <= 0) {
+            return;
+        }
+        $start = self::lastOlaStart($tickets_id, SLM::TTO);
+        if (
+            $start === null || (int) $start['slas_id'] !== $tto || (int) $start['groups_id'] <= 0
+            || !in_array((int) $start['groups_id'], array_map('intval', (array) ($_SESSION['glpigroups'] ?? [])), true)
+            || self::olaMetSince($tickets_id, $tto, (string) $start['date'])
+        ) {
+            return;
+        }
+        self::logEvent($tickets_id, SLM::TTO, self::EV_OLA_MET, [
+            'slas_id'   => $tto,
+            'groups_id' => (int) $start['groups_id'],
+            'deadline'  => (string) ($ticket->fields['internal_time_to_own'] ?? ''),
+        ]);
+    }
+
+    /** O OLA de atendimento já foi cumprido desde o início dele? */
+    private static function olaMetSince(int $tickets_id, int $olas_id, string $since): bool
+    {
+        global $DB;
+
+        $row = $DB->request([
+            'COUNT' => 'cpt',
+            'FROM'  => self::TABLE_EVENTS,
+            'WHERE' => [
+                'tickets_id' => $tickets_id,
+                'sla_type'   => SLM::TTO,
+                'event'      => self::EV_OLA_MET,
+                'slas_id'    => $olas_id,
+                'date'       => ['>=', $since],
+                // o "cumprido" da instância anterior pode ter o mesmo segundo do novo início
+                'id'         => ['>', self::lastOlaStartId($tickets_id)],
+            ],
+        ])->current();
+        return (int) ($row['cpt'] ?? 0) > 0;
+    }
+
+    private static function lastOlaStartId(int $tickets_id): int
+    {
+        global $DB;
+
+        $row = $DB->request([
+            'SELECT' => ['id'],
+            'FROM'   => self::TABLE_EVENTS,
+            'WHERE'  => ['tickets_id' => $tickets_id, 'sla_type' => SLM::TTO, 'event' => self::EV_OLA_START],
+            'ORDER'  => ['id DESC'],
+            'LIMIT'  => 1,
+        ])->current();
+        return (int) ($row['id'] ?? 0);
+    }
+
+    /** @return array{slas_id: int, groups_id: int, date: string}|null */
+    private static function lastOlaStart(int $tickets_id, int $type): ?array
+    {
+        global $DB;
+
+        $row = $DB->request([
+            'SELECT' => ['slas_id', 'groups_id', 'date'],
+            'FROM'   => self::TABLE_EVENTS,
+            'WHERE'  => ['tickets_id' => $tickets_id, 'sla_type' => $type, 'event' => self::EV_OLA_START],
+            'ORDER'  => ['date DESC', 'id DESC'],
+            'LIMIT'  => 1,
+        ])->current();
+        return $row ? ['slas_id' => (int) $row['slas_id'], 'groups_id' => (int) $row['groups_id'], 'date' => (string) $row['date']] : null;
+    }
+
+    /**
+     * Eventos de grupo/OLA do chamado em ordem cronológica (painel de atendimento).
+     *
+     * @param array<int, string> $events
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getEventsOf(int $tickets_id, array $events): array
+    {
+        global $DB;
+
+        if (!$DB->tableExists(self::TABLE_EVENTS)) {
+            return [];
+        }
+        $rows = [];
+        foreach (
+            $DB->request([
+                'FROM'  => self::TABLE_EVENTS,
+                'WHERE' => ['tickets_id' => $tickets_id, 'event' => $events],
+                'ORDER' => ['date', 'id'],
+            ]) as $row
+        ) {
+            $rows[] = $row;
+        }
+        return $rows;
     }
 
     /**
@@ -570,8 +922,12 @@ final class SlaService
             ]);
         }
 
-        // Atendimento (TTO) registrado.
-        if (in_array('takeintoaccount_delay_stat', $updates, true) && (int) ($old['takeintoaccount_delay_stat'] ?? 0) === 0) {
+        // Atendimento (TTO) registrado. Na abertura (ainda sem "aplicado") quem registra
+        // é o onTicketAdded, na ordem certa.
+        if (
+            in_array('takeintoaccount_delay_stat', $updates, true) && (int) ($old['takeintoaccount_delay_stat'] ?? 0) === 0
+            && self::hasEvents($tickets_id, SLM::TTO)
+        ) {
             self::logMet($ticket, SLM::TTO);
         }
 
@@ -694,7 +1050,8 @@ final class SlaService
         return (string) ($row['date'] ?? '');
     }
 
-    private static function hasEvents(int $tickets_id, int $type): bool
+    /** @param array<int, string> $events padrão: eventos que definem o SLA do prazo */
+    private static function hasEvents(int $tickets_id, int $type, array $events = self::SLA_EVENTS): bool
     {
         global $DB;
 
@@ -704,7 +1061,7 @@ final class SlaService
         $row = $DB->request([
             'COUNT' => 'cpt',
             'FROM'  => self::TABLE_EVENTS,
-            'WHERE' => ['tickets_id' => $tickets_id, 'sla_type' => $type],
+            'WHERE' => ['tickets_id' => $tickets_id, 'sla_type' => $type, 'event' => $events],
         ])->current();
         return (int) ($row['cpt'] ?? 0) > 0;
     }
